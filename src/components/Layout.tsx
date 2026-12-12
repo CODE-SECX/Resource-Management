@@ -15,6 +15,7 @@ import {
   StickyNote,
   Star,
   Tag,
+  Terminal,
   Wand2,
   X,
   type LucideIcon,
@@ -46,6 +47,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
       { name: 'Resources', href: '/resources', icon: BookOpen },
       { name: 'Learning', href: '/learning', icon: GraduationCap },
       { name: 'Notes', href: '/sticky-notes', icon: StickyNote },
+      { name: 'Commands', href: '/commands', icon: Terminal },
     ],
   },
   {

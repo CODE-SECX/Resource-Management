@@ -8,7 +8,7 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
 - **Resources & Learning**: rich-text descriptions (tables pasted from ChatGPT, Docs, etc. are kept), optional HTML content, favourites, and public share links
 - **Taxonomy**: categories, subcategories and tags, with a drag-and-drop dashboard
 - **Notes**: sticky notes
-- **Commands** (`/commands`): a searchable list of your commands, with one-click copy
+- **Commands** (`/commands`): a searchable list of your commands, with one-click copy. **Change** swaps an IP, user or password without altering the saved command
 - **AI Assistant** (`/ai`):
   - **Ask**: questions answered **only from your own content**, with links to the source items
   - **Search**: semantic search (by meaning) plus exact title matches

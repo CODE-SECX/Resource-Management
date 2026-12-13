@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, type User } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
+import { clearDrafts } from '../lib/commandDrafts';
 
 interface AuthContextType {
   user: User | null;
@@ -61,6 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    clearDrafts();
     await supabase.auth.signOut();
   };
 

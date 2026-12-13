@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Copy, Pencil, Plus, Search, Terminal, Trash2 } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Search, SlidersHorizontal, Terminal, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { type Command, type CommandInput, createCommand, deleteCommand, getCommands, updateCommand } from '../lib/commands';
+import { loadDraft, saveDraft } from '../lib/commandDrafts';
 import { useAuth } from '../contexts/AuthContext';
+import { ChangeCommandModal } from '../components/ChangeCommandModal';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -34,6 +36,7 @@ export function Commands() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [changing, setChanging] = useState<Command | null>(null);
   // null: form closed. An id: editing that command. 'new': adding one.
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<CommandInput>(EMPTY);
@@ -110,6 +113,7 @@ export function Commands() {
     if (!confirm('Are you sure you want to delete this command?')) return;
     try {
       await deleteCommand(item.id);
+      saveDraft(item.id, {});
       setCommands((prev) => prev.filter((c) => c.id !== item.id));
       toast.success('Command deleted');
     } catch (error) {
@@ -180,6 +184,14 @@ export function Commands() {
                 <button onClick={() => copy(item)} className="btn-ghost" aria-label="Copy command" title="Copy">
                   {copiedId === item.id ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
                 </button>
+                <button
+                  onClick={() => setChanging(item)}
+                  className={`btn-ghost ${loadDraft(item.id) ? 'text-success' : ''}`}
+                  aria-label="Change command"
+                  title={loadDraft(item.id) ? 'Change command (has recent changes)' : 'Change command'}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </button>
                 <button onClick={() => openForm(item)} className="btn-ghost" aria-label="Edit command" title="Edit">
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -191,6 +203,8 @@ export function Commands() {
           ))}
         </ul>
       )}
+
+      {changing && <ChangeCommandModal item={changing} onClose={() => setChanging(null)} />}
 
       <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add command' : 'Edit command'} size="lg">
         <form onSubmit={save} className="space-y-4">

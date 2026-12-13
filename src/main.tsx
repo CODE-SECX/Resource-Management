@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { purgeExpiredDrafts } from './lib/commandDrafts';
 
 // UI font (headings, navigation, buttons, general chrome)
 import '@fontsource/inter/400.css';
@@ -18,6 +19,9 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 
 import './index.css';
+
+purgeExpiredDrafts();
+setInterval(purgeExpiredDrafts, 60_000);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

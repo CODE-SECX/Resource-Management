@@ -9,6 +9,7 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
 - **Taxonomy**: categories, subcategories and tags, with a drag-and-drop dashboard
 - **Notes**: sticky notes
 - **Commands** (`/commands`): a searchable list of your commands, with one-click copy. **Change** swaps an IP, user or password without altering the saved command
+- **Code** (`/snippets`): a library of multi-line code files (file name, description, category, sub-category, tags) shown with VS Code Dark+/Light+ colors and one-click copy, with a **Folders** view (category > sub-category > file). Code is only stored and displayed as text, it is never executed. Apply `supabase/migrations/20261226_add_snippets.sql`
 - **AI Assistant** (`/ai`):
   - **Ask**: questions answered **only from your own content**, with links to the source items
   - **Search**: semantic search (by meaning) plus exact title matches

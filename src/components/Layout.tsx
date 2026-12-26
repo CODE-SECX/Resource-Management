@@ -6,6 +6,7 @@ import { ThemeToggle } from './ui/ThemeToggle';
 import { useIsAdmin } from '../hooks/useIsAdmin';
 import {
   BookOpen,
+  Code2,
   GraduationCap,
   Home,
   LogOut,
@@ -48,6 +49,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
       { name: 'Learning', href: '/learning', icon: GraduationCap },
       { name: 'Notes', href: '/sticky-notes', icon: StickyNote },
       { name: 'Commands', href: '/commands', icon: Terminal },
+      { name: 'Code', href: '/snippets', icon: Code2 },
     ],
   },
   {

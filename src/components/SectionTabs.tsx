@@ -5,6 +5,7 @@ import { cn } from '../utils/cn';
 const sections = {
   resources: { list: '/resources', index: '/resources/index' },
   learning: { list: '/learning', index: '/learning/index' },
+  snippets: { list: '/snippets', index: '/snippets/folders', labels: ['All snippets', 'Folders'] },
 } as const;
 
 interface SectionTabsProps {
@@ -15,10 +16,12 @@ interface SectionTabsProps {
 // Switches between the two views of a section (filterable list / category tree),
 // so the top navigation only needs one entry per section.
 export function SectionTabs({ section, className }: SectionTabsProps) {
-  const { list, index } = sections[section];
+  const config = sections[section];
+  const { list, index } = config;
+  const [listLabel, indexLabel] = 'labels' in config ? config.labels : ['All items', 'Browse by category'];
   const tabs = [
-    { to: list, label: 'All items', icon: LayoutList },
-    { to: index, label: 'Browse by category', icon: FolderTree },
+    { to: list, label: listLabel, icon: LayoutList },
+    { to: index, label: indexLabel, icon: FolderTree },
   ];
 
   return (

@@ -25,6 +25,8 @@ const Taxonomy = lazy(() => import('./pages/Taxonomy'));
 const LearningForm = named(() => import('./pages/LearningForm'), 'LearningForm');
 const ResourceForm = named(() => import('./pages/ResourceForm'), 'ResourceForm');
 const Commands = named(() => import('./pages/Commands'), 'Commands');
+const Snippets = named(() => import('./pages/Snippets'), 'Snippets');
+const SnippetsIndex = named(() => import('./pages/SnippetsIndex'), 'SnippetsIndex');
 const Favourites = named(() => import('./pages/Favourites'), 'Favourites');
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const LibraryOrganizer = lazy(() => import('./pages/LibraryOrganizer'));
@@ -74,6 +76,8 @@ function AppRoutes() {
             <Route path="/taxonomy" element={<Taxonomy />} />
             <Route path="/sticky-notes" element={<StickyNotes />} />
             <Route path="/commands" element={<Commands />} />
+            <Route path="/snippets" element={<Snippets />} />
+            <Route path="/snippets/folders" element={<SnippetsIndex />} />
             <Route path="/favourites" element={<Favourites />} />
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/ai/organize" element={<LibraryOrganizer />} />

@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { AskTab } from '../components/finance/AskTab';
 import { CallsTab } from '../components/finance/CallsTab';
 import { IndicatorsTab } from '../components/finance/IndicatorsTab';
 import { NotesTab } from '../components/finance/NotesTab';
@@ -13,7 +14,7 @@ const load = async () => {
   return { notes, links, calls, indicators };
 };
 
-const TABS = [['notes', 'Notes'], ['calls', 'Calls'], ['indicators', 'Indicators']] as const;
+const TABS = [['notes', 'Notes'], ['calls', 'Calls'], ['indicators', 'Indicators'], ['ask', 'Ask']] as const;
 
 export default function Finance() {
   const [params, setParams] = useSearchParams();
@@ -64,8 +65,10 @@ export default function Finance() {
         <NotesTab notes={data.notes} links={data.links} />
       ) : tab === 'calls' ? (
         <CallsTab calls={data.calls} notes={data.notes} onChanged={reload} />
-      ) : (
+      ) : tab === 'indicators' ? (
         <IndicatorsTab indicators={data.indicators} onChanged={reload} />
+      ) : (
+        <AskTab />
       )}
     </div>
   );

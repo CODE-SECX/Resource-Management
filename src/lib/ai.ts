@@ -44,8 +44,8 @@ export class AiError extends Error {
 export const itemPath = (type: ContentType, id: string) =>
   type === 'resource' ? `/resources/${id}` : `/learning/${id}`;
 
-async function callAi<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('ai', { body });
+export async function callAi<T>(body: Record<string, unknown>, fn = 'ai'): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(fn, { body });
   if (error) {
     // FunctionsHttpError carries the function's JSON error body in `context`
     let message = 'AI request failed';

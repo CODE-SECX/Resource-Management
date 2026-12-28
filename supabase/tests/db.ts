@@ -19,6 +19,7 @@ const MIGRATIONS = [
   '20261027_add_taxonomy_inspector.sql',
   '20261228_add_my_english.sql',
   '20261229_add_finance.sql',
+  '20261230_add_finance_ai.sql',
 ];
 
 const BASE_SCHEMA = /* sql */ `

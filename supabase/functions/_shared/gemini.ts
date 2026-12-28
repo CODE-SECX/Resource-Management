@@ -46,7 +46,10 @@ export async function gemini<T>(model: string, method: string, body: unknown, re
   );
 }
 
-type GenerateResponse = { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+type GenerateResponse = {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+};
 
 /** Ask for structured JSON matching `schema`; retries once if the model returns unparseable output. */
 export async function generateJson<T>(opts: {
@@ -55,6 +58,8 @@ export async function generateJson<T>(opts: {
   schema: Record<string, unknown>;
   history?: { role: 'user' | 'model'; text: string }[];
   temperature?: number;
+  /** Called with the tokens billed for each model call. */
+  onUsage?: (input: number, output: number) => void;
 }): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const data = await gemini<GenerateResponse>(GEMINI_MODEL, 'generateContent', {
@@ -69,6 +74,8 @@ export async function generateJson<T>(opts: {
         responseSchema: opts.schema,
       },
     });
+    const usage = data.usageMetadata;
+    opts.onUsage?.(usage?.promptTokenCount ?? 0, (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0));
     const raw = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
     try {
       return JSON.parse(raw) as T;

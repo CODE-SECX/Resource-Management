@@ -2,6 +2,9 @@
 // It covers the subset the Edge Functions use, so their real code can be tested against the real schema.
 import type { Db } from './db';
 
+/** A user id standing for the service role: queries run without RLS. */
+export const SERVICE = 'service-role';
+
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
 const ident = (s: string) => {
@@ -121,7 +124,9 @@ class Query implements PromiseLike<Result> {
       const { sql, params } = this.build();
       let i = 0;
       const numbered = sql.replace(/\?/g, () => `$${++i}`);
-      const rows = await this.db.as(this.user, numbered, params);
+      const rows = this.user === SERVICE
+        ? await this.db.admin<Record<string, unknown>>(numbered, params)
+        : await this.db.as(this.user, numbered, params);
       if (this.op !== 'select' && !this.returning) return { data: null, error: null };
       if (this.one) {
         if (rows.length !== 1) return { data: null, error: { message: `expected 1 row, got ${rows.length}`, code: 'PGRST116' } };

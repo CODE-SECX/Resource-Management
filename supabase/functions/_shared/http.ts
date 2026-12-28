@@ -27,6 +27,11 @@ export async function userClient(req: Request): Promise<{ db: SupabaseClient; us
   return { db, userId: user.id };
 }
 
+/** Bypasses RLS. Only ever use it through ownedBy() or for listing which users have work. */
+export function serviceClient(): SupabaseClient {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+}
+
 export function errorResponse(err: unknown) {
   if (err instanceof HttpError) return json({ error: err.message, code: err.code }, err.status);
   console.error('Unhandled function error', err);

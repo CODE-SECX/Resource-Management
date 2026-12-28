@@ -2,11 +2,14 @@ import { useSearchParams } from 'react-router-dom';
 import { AskTab } from '../components/finance/AskTab';
 import { CallsTab } from '../components/finance/CallsTab';
 import { IndicatorsTab } from '../components/finance/IndicatorsTab';
+import { LaterTab } from '../components/finance/LaterTab';
 import { NotesTab } from '../components/finance/NotesTab';
+import { ReadyList } from '../components/finance/ReadyList';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useLoad } from '../hooks/useLoad';
 import { getCalls, getIndicators, getLinks, getNotes } from '../lib/finance';
 import { isDue } from '../lib/financeCore';
+import { getReminderData } from '../lib/financeReminders';
 import { cn } from '../utils/cn';
 
 const load = async () => {
@@ -14,12 +17,14 @@ const load = async () => {
   return { notes, links, calls, indicators };
 };
 
-const TABS = [['notes', 'Notes'], ['calls', 'Calls'], ['indicators', 'Indicators'], ['ask', 'Ask']] as const;
+const TABS = [['notes', 'Notes'], ['calls', 'Calls'], ['indicators', 'Indicators'], ['later', 'Later'], ['ask', 'Ask']] as const;
 
 export default function Finance() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'notes';
   const { data, failed, reload } = useLoad(load);
+  // Loaded separately, so the rest of Finance still works if reminders can't be.
+  const later = useLoad(getReminderData);
   const due = data?.calls.filter((c) => isDue(c)).length ?? 0;
 
   return (
@@ -52,7 +57,20 @@ export default function Finance() {
         </button>
       )}
 
-      {!data ? (
+      {later.data && <ReadyList reminders={later.data.reminders} onChanged={later.reload} />}
+
+      {tab === 'later' ? (
+        later.data ? (
+          <LaterTab data={later.data} onChanged={later.reload} />
+        ) : later.failed ? (
+          <div role="alert" className="card space-y-3 p-8 text-center text-sm text-muted-foreground">
+            <p>Could not load your reminders. Check your connection and that the reminders migration has been applied.</p>
+            <button type="button" className="btn-secondary" onClick={later.reload}>Try again</button>
+          </div>
+        ) : (
+          <div role="status" aria-label="Loading"><Skeleton height={240} rounded="xl" /></div>
+        )
+      ) : !data ? (
         failed ? (
           <div role="alert" className="card space-y-3 p-8 text-center text-sm text-muted-foreground">
             <p>Could not load Finance. Check your connection and that the Finance migration has been applied.</p>

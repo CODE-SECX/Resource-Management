@@ -13,6 +13,11 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
 - **My English** (`/my-english`): vocabulary and English lessons for a learner, with typo-tolerant search, combined filters, an A-Z bar and a printable word & meaning table. It has its own categories, subcategories and references, and its content never appears in the main search, dashboard or AI features. Apply `supabase/migrations/20261228_add_my_english.sql`
 - **Finance** (`/finance`): finance and economics notes written to a template (Concept, Event, Idea), **cause-and-effect** links that show how a change ripples through other notes, **calls** (predictions with a confidence level and date) scored into a calibration scorecard, and hand-logged **indicators** with charts. Its content never appears in the main search, dashboard or AI Assistant. Apply `supabase/migrations/20261229_add_finance.sql`
   - **Ask** tab: questions answered only from your Finance data, listing the records used. It cannot read other sections, and an answer containing a figure that is not in your records is withheld. Apply `supabase/migrations/20261230_add_finance_ai.sql` and run `npx supabase functions deploy finance-ai` (uses the same `GEMINI_API_KEY` secret; optional `FINANCE_AI_DAILY_LIMIT`, default 100 questions a day)
+  - **Later** tab: things to buy or look at later, triggered by a date, a price, a % change or a news event, listed under **Ready for you**. Prices: mfapi.in (mutual funds), Frankfurter (currencies), CoinGecko (crypto), metals.dev international spot (gold, silver). No stocks. Setup:
+    1. Run `supabase/migrations/20261231_add_finance_reminders.sql`
+    2. Secrets: `FINANCE_CRON_SECRET` (any random string of 20+ characters), `METALS_DEV_API_KEY` (gold, silver), `TAVILY_API_KEY` (events); `COINGECKO_API_KEY` is optional
+    3. `npx supabase functions deploy finance-market finance-ai` and `npx supabase functions deploy finance-daily --no-verify-jwt`
+    4. Edit and run `supabase/setup/finance_cron.sql` (daily at 23:30 IST). Free Supabase projects pause after a week of inactivity, which stops the job
 - **AI Assistant** (`/ai`):
   - **Ask**: questions answered **only from your own content**, with links to the source items
   - **Search**: semantic search (by meaning) plus exact title matches

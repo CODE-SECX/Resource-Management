@@ -9,6 +9,7 @@ import {
   Code2,
   GraduationCap,
   Home,
+  Landmark,
   Languages,
   LogOut,
   Menu,
@@ -52,6 +53,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
       { name: 'Commands', href: '/commands', icon: Terminal },
       { name: 'Code', href: '/snippets', icon: Code2 },
       { name: 'My English', href: '/my-english', icon: Languages },
+      { name: 'Finance', href: '/finance', icon: Landmark },
     ],
   },
   {

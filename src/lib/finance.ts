@@ -1,0 +1,68 @@
+// Data access for Finance. RLS limits every query to the signed-in user.
+import { supabase } from './supabase';
+import type { Call, Indicator, Link, Note, Outcome, Reading } from './financeCore';
+
+type Response<T> = PromiseLike<{ data: T | null; error: unknown }>;
+
+async function run<T>(query: Response<T>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw error;
+  return data as T;
+}
+
+/** Supabase returns at most 1000 rows at a time, so read in pages. */
+async function all<T>(page: (from: number, to: number) => Response<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const next = await run(page(rows.length, rows.length + 999));
+    rows.push(...next);
+    if (next.length < 1000) return rows;
+  }
+}
+
+export const getNotes = () =>
+  all<Note>((a, b) => supabase.from('finance_notes').select('*').order('updated_at', { ascending: false }).order('id').range(a, b));
+export const getLinks = () => all<Link>((a, b) => supabase.from('finance_links').select('id, from_id, to_id, effect').order('id').range(a, b));
+export const getCalls = () => all<Call>((a, b) => supabase.from('finance_calls').select('*').order('due_date').order('id').range(a, b));
+
+export async function getIndicators(): Promise<Indicator[]> {
+  const [indicators, readings] = await Promise.all([
+    all<Omit<Indicator, 'readings'>>((a, b) => supabase.from('finance_indicators').select('id, name, unit').order('name').range(a, b)),
+    all<Reading & { indicator_id: string }>((a, b) =>
+      supabase.from('finance_readings').select('indicator_id, as_of, value').order('as_of').order('indicator_id').range(a, b)
+    ),
+  ]);
+  return indicators.map((i) => ({ ...i, readings: readings.filter((r) => r.indicator_id === i.id) }));
+}
+
+export type NoteInput = Omit<Note, 'id' | 'created_at' | 'updated_at'>;
+
+export function saveNote(id: string | null, input: NoteInput): Promise<Note> {
+  const table = supabase.from('finance_notes');
+  return run<Note>((id ? table.update(input).eq('id', id) : table.insert(input)).select('*').single());
+}
+
+export const deleteNote = (id: string) => run(supabase.from('finance_notes').delete().eq('id', id));
+export const addLink = (link: Omit<Link, 'id'>) => run(supabase.from('finance_links').insert(link));
+export const deleteLink = (id: string) => run(supabase.from('finance_links').delete().eq('id', id));
+
+export type CallInput = Pick<Call, 'statement' | 'reasoning' | 'confidence' | 'due_date' | 'note_id'>;
+
+export function saveCall(id: string | null, input: CallInput) {
+  const table = supabase.from('finance_calls');
+  return run(id ? table.update(input).eq('id', id) : table.insert(input));
+}
+
+export const resolveCall = (id: string, outcome: Outcome | null, lesson: string) =>
+  run(supabase.from('finance_calls').update({ outcome, lesson }).eq('id', id));
+export const deleteCall = (id: string) => run(supabase.from('finance_calls').delete().eq('id', id));
+
+export const addIndicator = (name: string, unit: string) => run(supabase.from('finance_indicators').insert({ name, unit }));
+export const deleteIndicator = (id: string) => run(supabase.from('finance_indicators').delete().eq('id', id));
+/** A second reading on the same date replaces the first. */
+export const saveReading = (indicator_id: string, reading: Reading) =>
+  run(supabase.from('finance_readings').upsert({ indicator_id, ...reading }, { onConflict: 'indicator_id,as_of' }));
+export const deleteReading = (indicatorId: string, asOf: string) =>
+  run(supabase.from('finance_readings').delete().eq('indicator_id', indicatorId).eq('as_of', asOf));
+
+export const isDuplicate = (error: unknown) => (error as { code?: string })?.code === '23505';

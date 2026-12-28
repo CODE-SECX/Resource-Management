@@ -29,6 +29,8 @@ const Snippets = named(() => import('./pages/Snippets'), 'Snippets');
 const SnippetsIndex = named(() => import('./pages/SnippetsIndex'), 'SnippetsIndex');
 const MyEnglish = lazy(() => import('./pages/MyEnglish'));
 const MyEnglishEntry = lazy(() => import('./pages/MyEnglishEntry'));
+const Finance = lazy(() => import('./pages/Finance'));
+const FinanceNote = lazy(() => import('./pages/FinanceNote'));
 const Favourites = named(() => import('./pages/Favourites'), 'Favourites');
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const LibraryOrganizer = lazy(() => import('./pages/LibraryOrganizer'));
@@ -82,6 +84,8 @@ function AppRoutes() {
             <Route path="/snippets/folders" element={<SnippetsIndex />} />
             <Route path="/my-english" element={<MyEnglish />} />
             <Route path="/my-english/:id" element={<MyEnglishEntry />} />
+            <Route path="/finance" element={<Finance />} />
+            <Route path="/finance/:id" element={<FinanceNote />} />
             <Route path="/favourites" element={<Favourites />} />
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/ai/organize" element={<LibraryOrganizer />} />

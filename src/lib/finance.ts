@@ -1,6 +1,6 @@
 // Data access for Finance. RLS limits every query to the signed-in user.
 import { supabase } from './supabase';
-import type { Call, Indicator, Link, Note, Outcome, Reading } from './financeCore';
+import type { Call, CallUpdate, Indicator, Link, Note, Outcome, Reading } from './financeCore';
 
 type Response<T> = PromiseLike<{ data: T | null; error: unknown }>;
 
@@ -48,13 +48,23 @@ export const deleteLink = (id: string) => run(supabase.from('finance_links').del
 
 export type CallInput = Pick<Call, 'statement' | 'reasoning' | 'confidence' | 'due_date' | 'note_id'>;
 
-export function saveCall(id: string | null, input: CallInput) {
-  const table = supabase.from('finance_calls');
-  return run(id ? table.update(input).eq('id', id) : table.insert(input));
+/** A prediction you score yourself. Price predictions are saved by the server (createPrediction). */
+export const addCall = (input: CallInput) => run(supabase.from('finance_calls').insert(input));
+export const addCallUpdate = (call_id: string, body: string) => run(supabase.from('finance_call_updates').insert({ call_id, body }));
+
+/** Empty if the predictions migration hasn't been applied, so the rest of Finance still loads. */
+export async function getCallUpdates(): Promise<CallUpdate[]> {
+  const { data, error } = await supabase.from('finance_call_updates').select('id, call_id, body, created_at').order('created_at').limit(1000);
+  if (error) console.warn('Prediction updates not loaded', error);
+  return (data ?? []) as CallUpdate[];
 }
 
 export const resolveCall = (id: string, outcome: Outcome | null, lesson: string) =>
   run(supabase.from('finance_calls').update({ outcome, lesson }).eq('id', id));
+export async function ackPrediction(id: string) {
+  const { error } = await supabase.rpc('finance_ack_prediction', { p_id: id });
+  if (error) throw error;
+}
 export const deleteCall = (id: string) => run(supabase.from('finance_calls').delete().eq('id', id));
 
 export const addIndicator = (name: string, unit: string) => run(supabase.from('finance_indicators').insert({ name, unit }));

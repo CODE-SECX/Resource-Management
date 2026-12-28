@@ -1,5 +1,5 @@
 // Client side of "pick up later". Reading is direct (RLS); every write goes through the server.
-import { callAi } from './ai';
+import { AiError, callAi } from './ai';
 import { supabase } from './supabase';
 import { today } from './financeCore';
 
@@ -70,6 +70,27 @@ const market = <T>(body: Record<string, unknown>) => callAi<T>(body, 'finance-ma
 export const createReminder = (reminder: NewReminder) => market<{ ok: true }>({ action: 'create', ...reminder });
 export const searchAssets = (kind: AssetKind, query: string) => market<{ results: { symbol: string; name: string }[] }>({ action: 'search', kind, query });
 export const checkNow = () => market<{ checked: number; triggered: number; errors: string }>({ action: 'check' });
+
+export interface AssetChoice { kind: AssetKind; symbol: string }
+export const NO_ASSET: AssetChoice = { kind: 'mutual_fund', symbol: '' };
+
+export interface NewPrediction {
+  kind: AssetKind;
+  symbol: string;
+  target_type: 'percent' | 'price';
+  percent?: number;
+  target_price?: number;
+  due_date: string;
+  note_id: string | null;
+  made_by: 'me' | 'ai';
+  confidence?: number;
+  reasoning?: string;
+}
+export const createPrediction = (prediction: NewPrediction) => market<{ ok: true }>({ action: 'predict', ...prediction });
+
+/** The server's own message where it sent one. */
+export const marketError = (e: unknown, fallback: string) =>
+  e instanceof AiError && e.message !== 'AI request failed' ? e.message : `${fallback} Check that the finance-market function is deployed.`;
 
 export async function reminderAction(id: string, action: 'done' | 'snooze' | 'confirm' | 'reject', until?: string) {
   const { error } = await supabase.rpc('finance_reminder_action', { p_id: id, p_action: action, p_until: until ?? null });

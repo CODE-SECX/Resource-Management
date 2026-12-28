@@ -9,7 +9,7 @@ interface Turn { question: string; reply?: FinanceReply; error?: string }
 // Kept while the app is open, so opening a cited record and coming back doesn't lose the chat.
 const chats = new Map<string, Turn[]>();
 
-const EXAMPLES = ['Which calls are due to be scored?', 'How well calibrated am I?', 'What happens when interest rates go up?'];
+const EXAMPLES = ['Which predictions are due to be scored?', 'How well calibrated am I?', 'What happens when interest rates go up?'];
 
 export function AskTab() {
   const userId = useAuth().user?.id ?? '';
@@ -63,7 +63,7 @@ export function AskTab() {
   return (
     <div className="mx-auto max-w-reading space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Answers come only from your Finance notes, calls and indicators.</p>
+        <p className="text-sm text-muted-foreground">Answers come only from your Finance notes, predictions and indicators.</p>
         {turns.length > 0 && (
           <button type="button" className="btn-ghost" onClick={() => save([])} disabled={busy}>Clear chat</button>
         )}

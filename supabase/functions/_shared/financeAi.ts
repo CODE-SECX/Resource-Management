@@ -1,6 +1,6 @@
 // Pure logic of the Finance assistant: turning Finance data into the records the model may see,
 // and checking that an answer contains no figure that isn't in them. No Deno or network APIs.
-import { isDue, scorecard, verdict, type Call, type Indicator, type Link, type Note } from './financeCore.ts';
+import { isDue, isMine, scorecard, verdict, type Call, type Indicator, type Link, type Note } from './financeCore.ts';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MAX_CONTEXT_CHARS = 60_000;
@@ -45,20 +45,27 @@ export function buildRecords({ notes, links, calls, indicators, reminders = [] }
   const add = (alias: string, type: SourceType, id: string, title: string, body: Record<string, unknown>) =>
     records.push({ alias, type, id, title, text: JSON.stringify({ id: alias, type, ...body }) });
 
-  if (calls.length) {
-    const s = scorecard(calls);
+  // The user's predictions and the AI's are never scored together.
+  const scores: [string, string, string, Call[], 'you' | 'AI'][] = [
+    ['S1', 'scorecard', 'Scorecard', calls.filter(isMine), 'you'],
+    ['S2', 'scorecard-ai', 'Scorecard of AI predictions', calls.filter((c) => !isMine(c)), 'AI'],
+  ];
+  for (const [alias, id, title, list, who] of scores) {
+    if (!list.length) continue;
+    const s = scorecard(list);
     const whole = (n: number | null) => (n === null ? null : `${Math.round(n)}%`);
-    add('S1', 'scorecard', 'scorecard', 'Scorecard', {
-      totalCalls: calls.length,
-      openCalls: calls.filter((c) => !c.outcome).length,
-      dueToScore: calls.filter((c) => isDue(c, today)).length,
-      scoredRightOrWrong: s.scored,
-      right: s.right,
+    add(alias, 'scorecard', id, title, {
+      predictionsMadeBy: who === 'you' ? 'the user' : 'AI',
+      totalPredictions: list.length,
+      open: list.filter((c) => !c.outcome).length,
+      dueForTheUserToScore: list.filter((c) => isDue(c, today)).length,
+      scoredHitOrMissed: s.scored,
+      hit: s.right,
       hitRate: whole(s.hitRate),
       averageConfidence: whole(s.avgConfidence),
       brierScore: s.brier === null ? null : s.brier.toFixed(2),
-      summary: verdict(s),
-      byConfidence: s.buckets.map((b) => ({ confidence: b.label, calls: b.count, right: whole(b.actual) })),
+      summary: verdict(s, who),
+      byConfidence: s.buckets.map((b) => ({ confidence: b.label, predictions: b.count, hit: whole(b.actual) })),
     });
   }
 
@@ -73,7 +80,18 @@ export function buildRecords({ notes, links, calls, indicators, reminders = [] }
       confidence: `${c.confidence}%`,
       madeOn: day(istDate(c.created_at)),
       checkOn: day(c.due_date),
-      status: c.outcome ?? (isDue(c, today) ? 'due to be scored' : 'open'),
+      madeBy: isMine(c) ? 'the user' : 'AI',
+      status: c.outcome ? { right: 'hit', wrong: 'missed', void: 'unverifiable' }[c.outcome] : isDue(c, today) ? 'due to be scored' : 'open',
+      price: c.asset_id ? {
+        basis: c.basis,
+        startPriceInInr: c.start_price,
+        startPriceDate: c.start_date && day(c.start_date),
+        targetPriceInInr: c.target_price,
+        changePredicted: `${c.percent}%`,
+        closestReachedInInr: c.closest_price ?? undefined,
+        closestOn: c.closest_date ? day(c.closest_date) : undefined,
+        wayToTarget: c.progress == null ? undefined : `${c.progress}%`,
+      } : undefined,
       reasoning: c.reasoning.slice(0, 500),
       lesson: c.lesson.slice(0, 500),
       aboutNote: c.note_id ? titles.get(c.note_id) : undefined,
@@ -187,6 +205,7 @@ Set "status" to:
 
 Writing the answer:
 - Copy figures and dates exactly as the records give them, in digits. Never calculate, add, average, round or convert them. If the figure needed isn't there, say it isn't.
+- Records of type "call" are predictions; "madeBy" says whose each one is.
 - Refer to records by title or name, never by id.
 - Amounts are in INR and dates in Indian time unless a record says otherwise.
 - Do not tell the user to buy, sell or invest. You give information, not financial advice.

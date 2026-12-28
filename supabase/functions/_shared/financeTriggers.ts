@@ -48,3 +48,67 @@ export function evaluate(r: TriggerInput, prices: Point[], today: string): { rea
   }
   return {};
 }
+
+/**
+ * The longest stretch without a price that still allows saying a prediction was missed. Funds and
+ * currencies skip weekends and holidays; crypto and metals only give the price on the day we ask.
+ */
+export const MAX_GAP_DAYS = { mutual_fund: 10, currency: 10, crypto: 4, metal: 4 } as const;
+
+export interface PredictionInput {
+  start_price: number;
+  start_date: string;
+  target_price: number;
+  direction: 'above' | 'below';
+  due_date: string;
+  /** The day it was saved. Earlier prices never count, even if the source published them late. */
+  made_on: string;
+}
+
+export interface Judgement {
+  /** Absent while the prediction stays open. right = hit, wrong = missed, void = unverifiable. */
+  outcome?: 'right' | 'wrong' | 'void';
+  closest?: { price: number; date: string };
+  /** How far it got, as a % of the way from the starting price to the target. */
+  progress?: number;
+  /** The price that hit the target, or the last one before a missed deadline. */
+  result?: { price: number; date: string };
+  note: string;
+}
+
+/**
+ * Hit: any daily price from the day it was made to the deadline reaches the target.
+ * Missed: the deadline passed and the prices cover the period without a long gap.
+ * Unverifiable: the deadline passed, nothing reached the target, but data is missing.
+ */
+export function judgePrediction(p: PredictionInput, prices: Point[], today: string, maxGap: number, fetchFailed = false): Judgement {
+  const up = p.direction === 'above';
+  const all = [...prices].filter((x) => x.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  const window = all.filter((x) => x.date > p.start_date && x.date >= p.made_on && x.date <= p.due_date);
+  const hit = window.find((x) => (up ? x.price >= p.target_price : x.price <= p.target_price));
+  const best = hit ?? window.reduce<Point | undefined>((a, b) => (!a || (up ? b.price > a.price : b.price < a.price) ? b : a), undefined);
+  const reached = best && {
+    closest: { price: best.price, date: best.date },
+    progress: Number((((best.price - p.start_price) / (p.target_price - p.start_price)) * 100).toFixed(2)),
+  };
+  if (hit) return { ...reached, outcome: 'right', result: { price: hit.price, date: hit.date }, note: '' };
+
+  const last = window.at(-1);
+  if (today <= p.due_date) {
+    const newest = last?.date ?? p.start_date;
+    return { ...reached, note: daysBetween(newest, today) > STALE_DAYS ? `No price newer than ${newest}.` : '' };
+  }
+  // The price for the deadline day may be published a little late.
+  const covered = all.some((x) => x.date >= p.due_date);
+  if (!covered && daysBetween(p.due_date, today) < 5) return { ...reached, note: 'Waiting for the last prices up to the deadline.' };
+  // A failed fetch may have left a hole that the next run fills in.
+  if (fetchFailed && daysBetween(p.due_date, today) <= 14) return { ...reached, note: 'Prices could not be fetched. It will be tried again.' };
+
+  const seen = [p.start_date, ...window.map((x) => x.date), p.due_date];
+  for (let i = 1; i < seen.length; i++) {
+    if (daysBetween(seen[i - 1], seen[i]) > maxGap) {
+      return { ...reached, outcome: 'void', note: `No reliable price data between ${seen[i - 1]} and ${seen[i]}.` };
+    }
+  }
+  return { ...reached, outcome: 'wrong', result: last && { price: last.price, date: last.date }, note: '' };
+}

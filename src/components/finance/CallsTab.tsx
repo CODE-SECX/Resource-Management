@@ -1,81 +1,64 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Minus, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Check, Minus, Plus, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Modal } from '../Modal';
-import { deleteCall, resolveCall, saveCall } from '../../lib/finance';
-import { formatDate, isDue, scorecard, today, verdict, type Call, type Note, type Outcome } from '../../lib/financeCore';
+import { addCallUpdate, deleteCall, resolveCall } from '../../lib/finance';
+import { formatDate, isDue, isMine, scorecard, STATUS_LABELS, today, verdict, type Call, type CallUpdate, type Note, type Outcome } from '../../lib/financeCore';
+import { checkNow, marketError } from '../../lib/financeReminders';
 import { cn } from '../../utils/cn';
+import { CallForm } from './CallForm';
+import { PredictionResult } from './PredictionResult';
 
 const OUTCOMES: { value: Outcome; label: string; icon: typeof Check; tone: string }[] = [
-  { value: 'right', label: 'Right', icon: Check, tone: 'text-success' },
-  { value: 'wrong', label: 'Wrong', icon: X, tone: 'text-destructive' },
-  { value: 'void', label: 'Can’t tell', icon: Minus, tone: 'text-muted-foreground' },
+  { value: 'right', label: STATUS_LABELS.right, icon: Check, tone: 'text-success' },
+  { value: 'wrong', label: STATUS_LABELS.wrong, icon: X, tone: 'text-destructive' },
+  { value: 'void', label: STATUS_LABELS.void, icon: Minus, tone: 'text-muted-foreground' },
 ];
 
-export function CallForm({ call, noteId, notes, onSaved, onCancel }: { call: Call | null; noteId?: string; notes: Note[]; onSaved: () => void; onCancel: () => void }) {
-  const [statement, setStatement] = useState(call?.statement ?? '');
-  const [reasoning, setReasoning] = useState(call?.reasoning ?? '');
-  const [confidence, setConfidence] = useState(call?.confidence ?? 70);
-  const [due, setDue] = useState(call?.due_date ?? '');
-  const [linked, setLinked] = useState(call?.note_id ?? noteId ?? '');
-  const [saving, setSaving] = useState(false);
+function Updates({ callId, updates, onChanged }: { callId: string; updates: CallUpdate[]; onChanged: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (!statement.trim() || !due || saving) return;
-    setSaving(true);
+    if (!text.trim()) return;
+    setBusy(true);
     try {
-      await saveCall(call?.id ?? null, { statement: statement.trim(), reasoning: reasoning.trim(), confidence, due_date: due, note_id: linked || null });
-      toast.success('Call saved');
-      onSaved();
+      await addCallUpdate(callId, text.trim());
+      setText('');
+      onChanged();
     } catch (error) {
-      console.error('Error saving call:', error);
-      toast.error('Failed to save the call');
-      setSaving(false);
+      console.error('Error adding update:', error);
+      toast.error('Could not add the update. Check that the predictions migration has been applied.');
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="form-group">
-        <label htmlFor="call-statement" className="form-label">What will happen?</label>
-        <input id="call-statement" value={statement} onChange={(e) => setStatement(e.target.value)} className="input-primary" maxLength={500} required autoFocus autoComplete="off" placeholder="The central bank cuts rates before July" />
-        <p className="form-hint">Write it so that later you can say plainly whether it happened.</p>
+    <details className="border-t border-border pt-3">
+      <summary className="cursor-pointer text-sm font-medium">Updates{updates.length > 0 && ` (${updates.length})`}</summary>
+      <div className="mt-3 space-y-2">
+        {updates.map((u) => (
+          <p key={u.id} className="whitespace-pre-wrap break-words text-sm">
+            <span className="text-xs text-muted-foreground">{formatDate(today(new Date(u.created_at)))} · </span>
+            {u.body}
+          </p>
+        ))}
+        <form onSubmit={add} className="flex flex-wrap gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} className="input-primary min-w-0 flex-1 basis-48" maxLength={2000} placeholder="What has changed since?" aria-label="New update" />
+          <button type="submit" className="btn-secondary" disabled={busy || !text.trim()}>Add</button>
+        </form>
       </div>
-      <div className="form-group">
-        <label htmlFor="call-confidence" className="form-label">How sure are you? {confidence}%</label>
-        <input id="call-confidence" type="range" min={50} max={99} value={confidence} onChange={(e) => setConfidence(Number(e.target.value))} className="w-full accent-[hsl(var(--primary))]" />
-        <p className="form-hint">50% is a coin flip. If you think it is unlikely, state the opposite.</p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="form-group">
-          <label htmlFor="call-due" className="form-label">Check it on</label>
-          <input id="call-due" type="date" value={due} min={call ? undefined : today()} onChange={(e) => setDue(e.target.value)} className="input-primary" required />
-        </div>
-        <div className="form-group">
-          <label htmlFor="call-note" className="form-label">Related note</label>
-          <select id="call-note" value={linked} onChange={(e) => setLinked(e.target.value)} className="input-primary">
-            <option value="">None</option>
-            {notes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
-          </select>
-        </div>
-      </div>
-      <div className="form-group">
-        <label htmlFor="call-reasoning" className="form-label">Why do you think so?</label>
-        <textarea id="call-reasoning" value={reasoning} onChange={(e) => setReasoning(e.target.value)} className="input-primary" rows={3} />
-      </div>
-      <div className="flex justify-end gap-3">
-        <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={saving || !statement.trim() || !due}>Save call</button>
-      </div>
-    </form>
+    </details>
   );
 }
 
-function CallCard({ call, note, onChanged, onEdit }: { call: Call; note?: Note; onChanged: () => void; onEdit: () => void }) {
+function CallCard({ call, note, updates, onChanged }: { call: Call; note?: Note; updates: CallUpdate[]; onChanged: () => void }) {
   const [lesson, setLesson] = useState(call.lesson);
   const [busy, setBusy] = useState(false);
+  const priced = !!call.asset_id;
   const due = isDue(call);
   const outcome = OUTCOMES.find((o) => o.value === call.outcome);
 
@@ -98,34 +81,32 @@ function CallCard({ call, note, onChanged, onEdit }: { call: Call; note?: Note; 
         <div className="min-w-0 space-y-1">
           <p className="break-words font-serif text-lg font-semibold">{call.statement}</p>
           <p className="text-xs text-muted-foreground">
-            {call.confidence}% sure · {due ? 'Due since' : 'Check on'} {formatDate(call.due_date)}
+            {isMine(call) ? `${call.confidence}% sure` : `AI prediction · ${call.confidence}% likely`} · made {formatDate(today(new Date(call.created_at)))} · {due ? 'due since' : 'deadline'} {formatDate(call.due_date)}
             {note && <> · <Link to={`/finance/${note.id}`} className="text-primary hover:underline">{note.title}</Link></>}
           </p>
         </div>
         <div className="flex shrink-0 items-center">
           {outcome ? (
-            <>
-              <span className={cn('inline-flex items-center gap-1 text-sm font-semibold', outcome.tone)}>
-                <outcome.icon className="h-4 w-4" />
-                {outcome.label}
-              </span>
-              <button type="button" className="btn-ghost" title="Reopen" aria-label="Reopen call" disabled={busy} onClick={() => act(() => resolveCall(call.id, null, call.lesson), 'Failed to reopen')}>
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn-ghost" title="Edit" aria-label="Edit call" onClick={onEdit}>
-              <Pencil className="h-4 w-4" />
+            <span className={cn('inline-flex items-center gap-1 text-sm font-semibold', outcome.tone)}>
+              <outcome.icon className="h-4 w-4" />
+              {outcome.label}
+            </span>
+          ) : <span className="category-tag">Open</span>}
+          {outcome && !priced && (
+            <button type="button" className="btn-ghost" title="Undo score" aria-label="Undo score" disabled={busy} onClick={() => act(() => resolveCall(call.id, null, call.lesson), 'Failed to reopen')}>
+              <RotateCcw className="h-4 w-4" />
             </button>
           )}
-          <button type="button" className="btn-ghost hover:text-destructive" title="Delete" aria-label="Delete call" disabled={busy} onClick={() => confirm('Delete this call? It will leave your scorecard.') && act(() => deleteCall(call.id), 'Failed to delete')}>
+          <button type="button" className="btn-ghost hover:text-destructive" title="Delete" aria-label="Delete prediction" disabled={busy} onClick={() => confirm('Delete this prediction and its updates? It will leave your scorecard.') && act(() => deleteCall(call.id), 'Failed to delete')}>
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
-      {call.reasoning && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{call.reasoning}</p>}
+      {priced && <PredictionResult call={call} />}
+      {call.reasoning && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{call.reasoning}</p>}
+      {!isMine(call) && <p className="text-xs text-muted-foreground">AI output is information, not financial advice.</p>}
       {call.outcome && call.lesson && <p className="whitespace-pre-wrap border-l-2 border-primary/50 pl-3 text-sm">{call.lesson}</p>}
-      {!call.outcome && (
+      {!call.outcome && !priced && (
         <details open={due} className="border-t border-border pt-3">
           <summary className="cursor-pointer text-sm font-medium">{due ? 'Time to score this' : 'Score it early'}</summary>
           <div className="mt-3 space-y-2">
@@ -141,19 +122,22 @@ function CallCard({ call, note, onChanged, onEdit }: { call: Call; note?: Note; 
           </div>
         </details>
       )}
+      <Updates callId={call.id} updates={updates} onChanged={onChanged} />
     </li>
   );
 }
 
-function ScorePanel({ calls }: { calls: Call[] }) {
+function ScorePanel({ calls, who }: { calls: Call[]; who: 'you' | 'AI' }) {
   const s = scorecard(calls);
+  const title = who === 'you' ? 'Your scorecard' : 'AI scorecard';
   const stats = [
-    ['Right', s.hitRate === null ? '–' : `${Math.round(s.hitRate)}%`, `${s.right} of ${s.scored} scored`],
-    ['You expected', s.avgConfidence === null ? '–' : `${Math.round(s.avgConfidence)}%`, 'average confidence'],
+    ['Hit', s.hitRate === null ? '–' : `${Math.round(s.hitRate)}%`, `${s.right} of ${s.scored} scored`],
+    [who === 'you' ? 'You expected' : 'AI expected', s.avgConfidence === null ? '–' : `${Math.round(s.avgConfidence)}%`, 'average confidence'],
     ['Brier score', s.brier === null ? '–' : s.brier.toFixed(2), 'lower is better, 0 is perfect'],
   ];
   return (
-    <section className="card space-y-4 p-5" aria-label="Scorecard">
+    <section className="card space-y-4 p-5" aria-label={title}>
+      <h2 className="text-lg">{title}</h2>
       <dl className="grid grid-cols-3 gap-3">
         {stats.map(([label, value, hint]) => (
           <div key={label}>
@@ -163,10 +147,10 @@ function ScorePanel({ calls }: { calls: Call[] }) {
           </div>
         ))}
       </dl>
-      <p className="text-sm font-medium">{verdict(s)}</p>
+      <p className="text-sm font-medium">{verdict(s, who)}</p>
       {s.buckets.length > 0 && (
         <div className="space-y-2 border-t border-border pt-3">
-          <p className="text-xs text-muted-foreground">How often you were right (bar) against how sure you said you were (line)</p>
+          <p className="text-xs text-muted-foreground">How often it happened (bar) against the confidence stated (line)</p>
           {s.buckets.map((b) => (
             <div key={b.label} className="grid grid-cols-[5rem_1fr_7rem] items-center gap-3 text-xs">
               <span>{b.label}</span>
@@ -183,16 +167,31 @@ function ScorePanel({ calls }: { calls: Call[] }) {
   );
 }
 
-export function CallsTab({ calls, notes, onChanged }: { calls: Call[]; notes: Note[]; onChanged: () => void }) {
-  // null: closed. 'new': adding. Otherwise the call being edited.
-  const [editing, setEditing] = useState<Call | 'new' | null>(null);
-  const open = calls.filter((c) => !c.outcome); // already ordered by due date, so overdue ones lead
+export function CallsTab({ calls, updates, notes, onChanged }: { calls: Call[]; updates: CallUpdate[]; notes: Note[]; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const open = calls.filter((c) => !c.outcome); // already ordered by deadline, so overdue ones lead
   const done = calls.filter((c) => c.outcome).sort((a, b) => (b.resolved_at ?? '').localeCompare(a.resolved_at ?? ''));
+  const byAi = calls.filter((c) => !isMine(c));
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const result = await checkNow();
+      toast.success(result.triggered ? `${result.triggered} ready for you` : 'Prices checked. Nothing has closed.');
+      if (result.errors) toast.error(result.errors);
+      onChanged();
+    } catch (e) {
+      toast.error(marketError(e, 'Check failed.'));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const list = (items: Call[]) => (
     <ul className="space-y-3">
       {items.map((c) => (
-        <CallCard key={c.id} call={c} note={notes.find((n) => n.id === c.note_id)} onChanged={onChanged} onEdit={() => setEditing(c)} />
+        <CallCard key={c.id} call={c} note={notes.find((n) => n.id === c.note_id)} updates={updates.filter((u) => u.call_id === c.id)} onChanged={onChanged} />
       ))}
     </ul>
   );
@@ -201,18 +200,27 @@ export function CallsTab({ calls, notes, onChanged }: { calls: Call[]; notes: No
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Say what you expect, then let time score you.</p>
-        <button type="button" className="btn-primary" onClick={() => setEditing('new')}>
-          <Plus className="h-4 w-4" />
-          Make a call
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {open.some((c) => c.asset_id) && (
+            <button type="button" className="btn-secondary" onClick={check} disabled={checking}>
+              <RefreshCw className={cn('h-4 w-4', checking && 'animate-spin')} />
+              Check prices
+            </button>
+          )}
+          <button type="button" className="btn-primary" onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4" />
+            New prediction
+          </button>
+        </div>
       </div>
-      <ScorePanel calls={calls} />
-      {calls.length === 0 && <div className="card p-10 text-center text-sm text-muted-foreground">No calls yet. What do you think happens next?</div>}
+      <ScorePanel calls={calls.filter(isMine)} who="you" />
+      {byAi.length > 0 && <ScorePanel calls={byAi} who="AI" />}
+      {calls.length === 0 && <div className="card p-10 text-center text-sm text-muted-foreground">No predictions yet. What do you think happens next?</div>}
       {open.length > 0 && <section className="space-y-3"><h2 className="text-lg">Open</h2>{list(open)}</section>}
-      {done.length > 0 && <section className="space-y-3"><h2 className="text-lg">Scored</h2>{list(done)}</section>}
-      {editing && (
-        <Modal isOpen onClose={() => setEditing(null)} title={editing === 'new' ? 'Make a call' : 'Edit call'} size="lg">
-          <CallForm call={editing === 'new' ? null : editing} notes={notes} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />
+      {done.length > 0 && <section className="space-y-3"><h2 className="text-lg">Closed</h2>{list(done)}</section>}
+      {adding && (
+        <Modal isOpen onClose={() => setAdding(false)} title="New prediction" size="lg">
+          <CallForm notes={notes} onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged(); }} />
         </Modal>
       )}
     </div>

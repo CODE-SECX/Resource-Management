@@ -1,4 +1,4 @@
-// The daily job: checks every user's waiting reminders, with the app closed.
+// The daily job: checks every user's waiting reminders and open price predictions, with the app closed.
 // Called by pg_cron (supabase/setup/finance_cron.sql). Deploy with --no-verify-jwt: it is protected
 // by the FINANCE_CRON_SECRET secret instead of a user's sign-in.
 
@@ -21,7 +21,11 @@ async function run() {
   const admin = serviceClient();
   const { data, error } = await admin.from('finance_reminders').select('user_id').eq('status', 'waiting').neq('trigger_type', 'none').limit(1000);
   if (error) throw error;
-  const users = [...new Set((data as { user_id: string }[]).map((r) => r.user_id))];
+  // Open price predictions need checking too. Skipped if their migration hasn't been applied.
+  const open = await admin.from('finance_calls').select('user_id, asset_id').is('outcome', null).limit(1000);
+  if (open.error) console.warn('Predictions not listed', open.error);
+  const predicting = ((open.data ?? []) as { user_id: string; asset_id: string | null }[]).filter((c) => c.asset_id);
+  const users = [...new Set([...(data as { user_id: string }[]), ...predicting].map((r) => r.user_id))];
   const started = Date.now();
   const cache = new Map<string, Promise<unknown>>();
   let events = 0;

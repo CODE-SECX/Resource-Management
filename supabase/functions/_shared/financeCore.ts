@@ -31,7 +31,27 @@ export interface Call {
   lesson: string;
   resolved_at: string | null;
   created_at: string;
+  made_by?: 'me' | 'ai';
+  // Set only on price predictions, which the server creates and scores from fetched prices.
+  asset_id?: string | null;
+  basis?: string | null;
+  start_price?: number | null;
+  start_date?: string | null;
+  target_price?: number | null;
+  percent?: number | null;
+  direction?: 'above' | 'below' | null;
+  closest_price?: number | null;
+  closest_date?: string | null;
+  progress?: number | null;
+  result_price?: number | null;
+  result_date?: string | null;
+  check_note?: string;
+  last_checked_at?: string | null;
+  acknowledged_at?: string | null;
 }
+
+/** A dated note added to a prediction. The prediction itself never changes. */
+export interface CallUpdate { id: string; call_id: string; body: string; created_at: string }
 
 export interface Reading { as_of: string; value: number }
 export interface Indicator { id: string; name: string; unit: string; readings: Reading[] }
@@ -88,7 +108,15 @@ export function formatDate(date: string): string {
 export const formatValue = (value: number, unit: string) =>
   `${value.toLocaleString(undefined, { maximumFractionDigits: 4 })}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`;
 
-export const isDue = (call: Call, on = today()) => !call.outcome && call.due_date <= on;
+/** A prediction waiting for the user to score it. Price predictions score themselves. */
+export const isDue = (call: Call, on = today()) => !call.outcome && !call.asset_id && call.due_date <= on;
+
+export const isMine = (call: Call) => call.made_by !== 'ai';
+
+export const STATUS_LABELS: Record<Outcome, string> = { right: 'Hit', wrong: 'Missed', void: 'Unverifiable' };
+
+/** A price prediction that has closed and hasn't been dismissed yet. */
+export const isNewResult = (call: Call) => !!call.asset_id && !!call.outcome && !call.acknowledged_at;
 
 export interface Scorecard {
   scored: number;
@@ -112,7 +140,7 @@ export function scorecard(calls: Call[]): Scorecard {
     hitRate: hits(scored),
     avgConfidence: confidence(scored),
     brier: mean(scored.map((c) => (c.confidence / 100 - (c.outcome === 'right' ? 1 : 0)) ** 2)),
-    buckets: [50, 60, 70, 80, 90].flatMap((low) => {
+    buckets: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].flatMap((low) => {
       const list = scored.filter((c) => c.confidence >= low && c.confidence < low + 10);
       return list.length ? [{ label: `${low}–${low + 9}%`, count: list.length, said: confidence(list)!, actual: hits(list)! }] : [];
     }),
@@ -120,14 +148,16 @@ export function scorecard(calls: Call[]): Scorecard {
 }
 
 /** One sentence on how well stated confidence matches results. */
-export function verdict({ scored, hitRate, avgConfidence }: Scorecard): string {
+export function verdict({ scored, hitRate, avgConfidence }: Scorecard, who: 'you' | 'AI' = 'you'): string {
   if (scored < 5 || hitRate === null || avgConfidence === null) {
-    return `Score ${5 - scored} more ${5 - scored === 1 ? 'call' : 'calls'} to see how well calibrated you are.`;
+    const more = 5 - scored;
+    return `Score ${more} more ${more === 1 ? 'prediction' : 'predictions'} to see how well calibrated ${who === 'you' ? 'you are' : 'the AI is'}.`;
   }
   const gap = Math.round(avgConfidence - hitRate);
-  if (gap > 7) return `Overconfident: you are right ${gap} points less often than you expect.`;
-  if (gap < -7) return `Underconfident: you are right ${-gap} points more often than you expect.`;
-  return 'Well calibrated: your confidence matches how often you are right.';
+  const [subject, verb] = who === 'you' ? ['you are', 'you expect'] : ['the AI is', 'it expects'];
+  if (gap > 7) return `Overconfident: ${subject} right ${gap} points less often than ${verb}.`;
+  if (gap < -7) return `Underconfident: ${subject} right ${-gap} points more often than ${verb}.`;
+  return `Well calibrated: ${who === 'you' ? 'your' : 'the AI’s'} confidence matches how often ${subject} right.`;
 }
 
 export interface Ripple {

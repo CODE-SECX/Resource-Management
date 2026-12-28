@@ -51,14 +51,17 @@ describe('finance database', () => {
     expect(await db.admin('SELECT note_id FROM finance_calls')).toEqual([{ note_id: null }]);
   });
 
-  it('stops a scored call being rewritten until it is reopened', async () => {
+  it('scores a prediction without letting it be rewritten', async () => {
     const id = await call();
     await db.as(ALICE, `UPDATE finance_calls SET outcome = 'wrong' WHERE id = $1`, [id]);
     expect((await db.as<{ resolved_at: unknown }>(ALICE, 'SELECT resolved_at FROM finance_calls'))[0].resolved_at).not.toBeNull();
-    await expect(db.as(ALICE, 'UPDATE finance_calls SET confidence = 50 WHERE id = $1', [id])).rejects.toThrow(/resolved/);
     await db.as(ALICE, `UPDATE finance_calls SET lesson = 'Too sure' WHERE id = $1`, [id]);
     await db.as(ALICE, 'UPDATE finance_calls SET outcome = NULL WHERE id = $1', [id]);
-    await db.as(ALICE, 'UPDATE finance_calls SET confidence = 60 WHERE id = $1', [id]);
+    for (const change of ["statement = 'x'", 'confidence = 60', "reasoning = 'after the fact'", "due_date = '2030-01-01'", "created_at = '2020-01-01'"]) {
+      await expect(db.as(ALICE, `UPDATE finance_calls SET ${change}`)).rejects.toThrow(/can't be edited/);
+    }
+    // Not even the server may rewrite what was predicted.
+    await expect(db.admin('UPDATE finance_calls SET confidence = 60')).rejects.toThrow(/can't be edited/);
   });
 
   it('keeps one reading per indicator per date', async () => {
@@ -90,7 +93,7 @@ describe('finance logic', () => {
     expect(s.brier).toBeCloseTo((0.01 + 0.81 + 0.81 + 0.09 + 0.49) / 5);
     expect(s.buckets.map((b) => [b.label, b.count])).toEqual([['70–79%', 2], ['90–99%', 3]]);
     expect(verdict(s)).toMatch(/Overconfident/);
-    expect(verdict(scorecard([]))).toMatch(/5 more calls/);
+    expect(verdict(scorecard([]))).toMatch(/5 more predictions/);
   });
 
   it('searches every word across a note', () => {

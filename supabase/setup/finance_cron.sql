@@ -3,8 +3,8 @@
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
-SELECT vault.create_secret('https://YOUR-PROJECT-REF.supabase.co', 'finance_project_url');
-SELECT vault.create_secret('PASTE-THE-SAME-VALUE-AS-FINANCE_CRON_SECRET', 'finance_cron_secret');
+SELECT vault.create_secret('https://postgres.wbzwxckhijkeqrnzrvro.supabase.co', 'finance_project_url');
+SELECT vault.create_secret('e829ec6ddac3f8bb7f00067b3965485529eb9950cd3d67ba', 'finance_cron_secret');
 
 SELECT cron.schedule('finance-daily', '0 18 * * *', $$
   SELECT net.http_post(

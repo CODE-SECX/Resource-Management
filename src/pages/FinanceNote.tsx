@@ -3,13 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Trash2, Waves, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { RichHtml } from '../components/english/RichHtml';
-import { CallForm } from '../components/finance/CallsTab';
+import { CallForm } from '../components/finance/CallForm';
 import { NoteForm } from '../components/finance/NoteForm';
 import { Modal } from '../components/Modal';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useLoad } from '../hooks/useLoad';
 import { addLink, deleteLink, deleteNote, getCalls, getLinks, getNotes, isDuplicate } from '../lib/finance';
-import { formatDate, ripple, TEMPLATES, type Effect, type Link as CauseLink, type Note, type Ripple } from '../lib/financeCore';
+import { formatDate, ripple, TEMPLATES, type Effect, type Link as CauseLink, type Note, type Ripple, STATUS_LABELS } from '../lib/financeCore';
 import { cn } from '../utils/cn';
 
 const load = async () => {
@@ -251,8 +251,8 @@ function Detail({ id }: { id: string }) {
 
       <section className="card space-y-3 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg">Your calls on this</h2>
-          <button type="button" className="btn-secondary" onClick={() => setCalling(true)}>Make a call</button>
+          <h2 className="text-lg">Predictions on this</h2>
+          <button type="button" className="btn-secondary" onClick={() => setCalling(true)}>New prediction</button>
         </div>
         {calls.length === 0 ? (
           <p className="text-sm text-muted-foreground">Understanding is tested by predicting. What do you expect?</p>
@@ -261,7 +261,7 @@ function Detail({ id }: { id: string }) {
             {calls.map((c) => (
               <li key={c.id}>
                 <Link to="/finance?tab=calls" className="hover:text-primary">{c.statement}</Link>
-                <span className="text-muted-foreground"> · {c.confidence}% · {c.outcome ? { right: 'Right', wrong: 'Wrong', void: 'Can’t tell' }[c.outcome] : `check on ${formatDate(c.due_date)}`}</span>
+                <span className="text-muted-foreground"> · {c.made_by === 'ai' ? 'AI ' : ''}{c.confidence}% · {c.outcome ? STATUS_LABELS[c.outcome] : `deadline ${formatDate(c.due_date)}`}</span>
               </li>
             ))}
           </ul>
@@ -269,8 +269,8 @@ function Detail({ id }: { id: string }) {
       </section>
 
       {calling && (
-        <Modal isOpen onClose={() => setCalling(false)} title="Make a call" size="lg">
-          <CallForm call={null} noteId={note.id} notes={data.notes} onCancel={() => setCalling(false)} onSaved={() => { setCalling(false); reload(); }} />
+        <Modal isOpen onClose={() => setCalling(false)} title="New prediction" size="lg">
+          <CallForm noteId={note.id} notes={data.notes} onCancel={() => setCalling(false)} onSaved={() => { setCalling(false); reload(); }} />
         </Modal>
       )}
     </div>

@@ -1,69 +1,42 @@
 import { useState, type FormEvent } from 'react';
 import { RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { AiError } from '../../lib/ai';
 import { formatDate, today } from '../../lib/financeCore';
-import { checkNow, createReminder, searchAssets, type AssetKind, type Reminder, type ReminderData, type TriggerType } from '../../lib/financeReminders';
+import { checkNow, createReminder, marketError, NO_ASSET, type Reminder, type ReminderData, type TriggerType } from '../../lib/financeReminders';
+import { AssetPicker } from './AssetPicker';
 import { ReminderActions } from './ReminderActions';
 
 const TRIGGERS: [TriggerType, string][] = [
   ['none', 'No reminder, just save it'], ['date', 'On a date'], ['price', 'At a price'], ['percent', 'On a % change'], ['event', 'When something happens'],
 ];
-const KINDS: [AssetKind, string][] = [['mutual_fund', 'Mutual fund'], ['metal', 'Gold or silver'], ['currency', 'Currency'], ['crypto', 'Crypto']];
-const FIXED: Partial<Record<AssetKind, [string, string][]>> = {
-  metal: [['gold', 'Gold, per gram (international spot)'], ['silver', 'Silver, per gram (international spot)']],
-  currency: ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'CAD', 'SGD', 'HKD', 'CNY', 'NZD', 'SEK', 'NOK', 'DKK', 'ZAR', 'THB', 'MYR', 'IDR', 'KRW', 'BRL', 'MXN'].map((c) => [c, `${c} to INR`]),
-};
-
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 4 })}`;
-const message = (e: unknown, fallback: string) =>
-  e instanceof AiError && e.message !== 'AI request failed' ? e.message : `${fallback} Check that the finance-market function is deployed.`;
-
 function AddForm({ onAdded }: { onAdded: () => void }) {
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [type, setType] = useState<TriggerType>('none');
-  const [kind, setKind] = useState<AssetKind>('mutual_fund');
-  const [symbol, setSymbol] = useState('');
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ symbol: string; name: string }[] | null>(null);
+  const [asset, setAsset] = useState(NO_ASSET);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const priced = type === 'price' || type === 'percent';
-  const fixed = FIXED[kind];
-
-  const search = async () => {
-    if (!query.trim()) return;
-    setBusy(true);
-    try {
-      const { results } = await searchAssets(kind, query);
-      setFound(results);
-      setSymbol(results[0]?.symbol ?? '');
-    } catch (e) {
-      toast.error(message(e, 'Search failed.'));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (priced && !symbol) return void toast.error('Choose what to track first');
+    if (priced && !asset.symbol) return void toast.error('Choose what to track first');
     setBusy(true);
     try {
       await createReminder({
         title, note, trigger_type: type,
         ...(type === 'date' && { trigger_date: value }),
         ...(type === 'event' && { event_text: value }),
-        ...(priced && { kind, symbol }),
+        ...(priced && asset),
         ...(type === 'price' && { target_price: Number(value) }),
         ...(type === 'percent' && { percent: Number(value) }),
       });
       toast.success('Saved for later');
-      setTitle(''); setNote(''); setType('none'); setValue(''); setSymbol(''); setQuery(''); setFound(null);
+      setTitle(''); setNote(''); setType('none'); setValue(''); setAsset(NO_ASSET);
       onAdded();
     } catch (err) {
-      toast.error(message(err, 'Could not save.'));
+      toast.error(marketError(err, 'Could not save.'));
     } finally {
       setBusy(false);
     }
@@ -81,36 +54,7 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
         </select>
       </div>
 
-      {priced && (
-        <div className="flex flex-wrap gap-2">
-          <select value={kind} onChange={(e) => { setKind(e.target.value as AssetKind); setSymbol(''); setFound(null); setQuery(''); }} className="input-primary w-auto pr-9" aria-label="Kind of asset">
-            {KINDS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          {fixed ? (
-            <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className="input-primary w-auto pr-9" aria-label="Asset" required>
-              <option value="">Choose…</option>
-              {fixed.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          ) : (
-            <>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }}
-                className="input-primary min-w-0 flex-1 basis-48"
-                placeholder={kind === 'mutual_fund' ? 'Fund name' : 'Coin name'}
-                aria-label="Search"
-              />
-              <button type="button" className="btn-secondary" onClick={search} disabled={busy || !query.trim()}>Search</button>
-              {found && (found.length ? (
-                <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className="input-primary w-full pr-9" aria-label="Search results">
-                  {found.map((f) => <option key={f.symbol} value={f.symbol}>{f.name}</option>)}
-                </select>
-              ) : <p className="w-full text-sm text-muted-foreground">Nothing found.</p>)}
-            </>
-          )}
-        </div>
-      )}
+      {priced && <AssetPicker value={asset} onChange={setAsset} />}
 
       {type === 'date' && <input type="date" value={value} min={today()} onChange={(e) => setValue(e.target.value)} className="input-primary w-auto" required aria-label="Date" />}
       {type === 'price' && <input type="number" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} className="input-primary w-56" required placeholder="Target price in ₹" aria-label="Target price in rupees" />}
@@ -148,7 +92,7 @@ export function LaterTab({ data, onChanged }: { data: ReminderData; onChanged: (
       if (result.errors) toast.error(result.errors);
       onChanged();
     } catch (e) {
-      toast.error(message(e, 'Check failed.'));
+      toast.error(marketError(e, 'Check failed.'));
     } finally {
       setChecking(false);
     }

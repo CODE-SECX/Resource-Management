@@ -1,10 +1,11 @@
-// Checks one user's waiting reminders: fetches prices, applies the triggers, and looks for events.
+// Checks one user's waiting reminders and open price predictions: fetches prices, applies the triggers
+// and hit/miss rules, and looks for events.
 // Used by the daily job and by "Check now". All access goes through ownedBy().
 import { GEMINI_API_KEY, generateJson } from './gemini.ts';
 import { istDate, unsupportedFigures } from './financeAi.ts';
 import type { OwnerDb } from './financeDb.ts';
 import { fetchPrices, type AssetKind } from './financeMarket.ts';
-import { addDays, evaluate, STALE_DAYS, type Point, type TriggerInput } from './financeTriggers.ts';
+import { addDays, evaluate, judgePrediction, MAX_GAP_DAYS, STALE_DAYS, type Point, type PredictionInput, type TriggerInput } from './financeTriggers.ts';
 
 export interface Reminder extends TriggerInput {
   id: string;
@@ -16,6 +17,7 @@ export interface Reminder extends TriggerInput {
   created_at: string;
 }
 interface Asset { id: string; kind: AssetKind; symbol: string; name: string; source: string }
+interface Prediction extends Omit<PredictionInput, 'made_on'> { id: string; asset_id: string | null; created_at: string }
 
 export interface CheckOptions {
   /** Shared between users in one run, so the same price is only fetched once. */
@@ -104,7 +106,11 @@ export async function runChecks(db: OwnerDb, options: CheckOptions, manual = fal
   // Never checked first, so a run that stops early doesn't starve the same reminders every day.
   reminders.sort((a, b) => String(a.last_checked_at ? new Date(a.last_checked_at).toISOString() : '').localeCompare(String(b.last_checked_at ? new Date(b.last_checked_at).toISOString() : '')));
 
-  const assetIds = [...new Set(reminders.flatMap((r) => (r.asset_id ? [r.asset_id] : [])))];
+  const predictions = (await rows<Prediction>(db.from('finance_calls').select('*').is('outcome', null).limit(1000)))
+    .filter((c) => c.asset_id)
+    .map((c) => ({ ...c, start_date: day(c.start_date)!, due_date: day(c.due_date)! }));
+
+  const assetIds = [...new Set([...reminders, ...predictions].flatMap((r) => (r.asset_id ? [r.asset_id] : [])))];
   const assets = assetIds.length ? await rows<Asset>(db.from('finance_assets').select('*').in('id', assetIds)) : [];
   const prices = new Map<string, Point[]>();
   const priceErrors = new Map<string, string>();
@@ -113,7 +119,10 @@ export async function runChecks(db: OwnerDb, options: CheckOptions, manual = fal
       .map((p) => ({ ...p, date: day((p as unknown as { price_date: unknown }).price_date)! }));
     try {
       // Re-read from the oldest baseline still waiting, or the last stored price, so missed days are filled in.
-      const oldest = reminders.filter((r) => r.asset_id === asset.id && r.baseline_date).map((r) => r.baseline_date!).sort()[0] ?? today;
+      const oldest = [
+        ...reminders.filter((r) => r.asset_id === asset.id && r.baseline_date).map((r) => r.baseline_date!),
+        ...predictions.filter((c) => c.asset_id === asset.id).map((c) => c.start_date),
+      ].sort()[0] ?? today;
       const last = (await stored())[0]?.date;
       const recent = last ? addDays(last, -STALE_DAYS) : oldest;
       await storePrices(db, asset, await fetchPrices(asset.kind, asset.symbol, recent > oldest ? recent : oldest, options.cache));
@@ -159,6 +168,29 @@ export async function runChecks(db: OwnerDb, options: CheckOptions, manual = fal
       console.error(`Check failed for reminder ${r.id}`, e);
       errors.add((e as Error).message);
       await update(r.id, { check_note: 'The last check failed. It will be tried again.', last_checked_at: r.last_checked_at ? new Date(r.last_checked_at).toISOString() : null });
+    }
+  }
+
+  for (const c of predictions) {
+    try {
+      const asset = assets.find((a) => a.id === c.asset_id);
+      if (!asset) continue;
+      checked++;
+      const result = judgePrediction({ ...c, made_on: istDate(c.created_at) }, prices.get(asset.id) ?? [], today, MAX_GAP_DAYS[asset.kind], priceErrors.has(asset.id));
+      if (result.outcome) triggered++;
+      await write(db.from('finance_calls').update({
+        outcome: result.outcome ?? null,
+        closest_price: result.closest?.price ?? null,
+        closest_date: result.closest?.date ?? null,
+        progress: result.progress ?? null,
+        result_price: result.result?.price ?? null,
+        result_date: result.result?.date ?? null,
+        check_note: result.note || (result.outcome ? '' : priceErrors.get(asset.id) ?? ''),
+        last_checked_at: now(),
+      }).eq('id', c.id).is('outcome', null));
+    } catch (e) {
+      console.error(`Check failed for prediction ${c.id}`, e);
+      errors.add((e as Error).message);
     }
   }
 

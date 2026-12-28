@@ -1,15 +1,49 @@
+import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import { formatDate, today } from '../../lib/financeCore';
+import toast from 'react-hot-toast';
+import { ackPrediction } from '../../lib/finance';
+import { formatDate, isNewResult, STATUS_LABELS, today, type Call } from '../../lib/financeCore';
 import { isReady, type Reminder } from '../../lib/financeReminders';
+import { PredictionResult } from './PredictionResult';
 import { ReminderActions } from './ReminderActions';
 
-export function ReadyList({ reminders, onChanged }: { reminders: Reminder[]; onChanged: () => void }) {
+interface Props {
+  reminders: Reminder[];
+  predictions: Call[];
+  onChanged: () => void;
+}
+
+export function ReadyList({ reminders, predictions, onChanged }: Props) {
   const ready = reminders.filter((r) => isReady(r));
-  if (!ready.length) return null;
+  const closed = predictions.filter(isNewResult);
+  if (!ready.length && !closed.length) return null;
+
+  const dismiss = async (id: string) => {
+    try {
+      await ackPrediction(id);
+      onChanged();
+    } catch (error) {
+      console.error('Error dismissing result:', error);
+      toast.error('Could not dismiss this');
+    }
+  };
   return (
     <section className="card space-y-4 border-warning p-5" aria-labelledby="ready-title">
-      <h2 id="ready-title" className="text-lg">Ready for you ({ready.length})</h2>
+      <h2 id="ready-title" className="text-lg">Ready for you ({ready.length + closed.length})</h2>
       <ul className="divide-y divide-border">
+        {closed.map((c) => (
+          <li key={c.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+              {c.made_by === 'ai' ? 'AI prediction' : 'Your prediction'}: {STATUS_LABELS[c.outcome!]}
+            </p>
+            <p className="break-words font-serif text-lg font-semibold">{c.statement}</p>
+            <PredictionResult call={c} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => dismiss(c.id)}>Got it</button>
+              <Link to="/finance?tab=calls" className="btn-ghost">See predictions</Link>
+            </div>
+          </li>
+        ))}
         {ready.map((r) => (
           <li key={r.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
             <p className="break-words font-serif text-lg font-semibold">{r.title}</p>

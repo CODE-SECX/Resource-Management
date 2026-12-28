@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite-pgvector';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 
 const MIGRATIONS_DIR = join(__dirname, '..', 'migrations');
 
@@ -16,6 +17,7 @@ const MIGRATIONS = [
   '20250919_update_tags_uniqueness_per_location.sql',
   '20261026_add_ai_embeddings.sql',
   '20261027_add_taxonomy_inspector.sql',
+  '20261228_add_my_english.sql',
 ];
 
 const BASE_SCHEMA = /* sql */ `
@@ -93,7 +95,7 @@ export type Db = PGlite & {
 };
 
 export async function createDb(): Promise<Db> {
-  const pg = await PGlite.create({ extensions: { vector } });
+  const pg = await PGlite.create({ extensions: { vector, pg_trgm } });
   await pg.exec(BASE_SCHEMA);
   for (const file of MIGRATIONS) {
     try {

@@ -9,6 +9,7 @@ import {
   Code2,
   GraduationCap,
   Home,
+  Languages,
   LogOut,
   Menu,
   Search,
@@ -50,6 +51,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
       { name: 'Notes', href: '/sticky-notes', icon: StickyNote },
       { name: 'Commands', href: '/commands', icon: Terminal },
       { name: 'Code', href: '/snippets', icon: Code2 },
+      { name: 'My English', href: '/my-english', icon: Languages },
     ],
   },
   {
@@ -263,7 +265,7 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-8xl items-center gap-3 px-4 sm:px-6 lg:px-8">
           <button
             ref={menuButtonRef}
@@ -328,7 +330,7 @@ export function Layout({ children }: LayoutProps) {
 
       {/* Navigation drawer (all screen sizes) */}
       <div
-        className={`fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 ${menuOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`no-print fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 ${menuOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         onClick={() => setMenuOpen(false)}
         aria-hidden="true"
       />
@@ -338,7 +340,7 @@ export function Layout({ children }: LayoutProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-modal transition-transform duration-300 ease-out-soft ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-modal transition-transform duration-300 ease-out-soft ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
           <Logo />
@@ -405,7 +407,7 @@ export function Layout({ children }: LayoutProps) {
         </div>
       </main>
 
-      <footer className="border-t border-border">
+      <footer className="no-print border-t border-border">
         <div className="mx-auto flex max-w-8xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <span>© {new Date().getFullYear()} ResourceHub</span>
           <span>Your library, organised — with answers from your own content.</span>

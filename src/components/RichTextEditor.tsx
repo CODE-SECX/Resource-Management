@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import ReactQuill, { Quill } from 'react-quill-new';
 import type { Delta } from 'quill';
 import 'react-quill-new/dist/quill.snow.css';
@@ -5,8 +6,13 @@ import './RichTextEditor.css';
 
 interface RichTextEditorProps {
   value: string;
-  onChange: (value: string) => void;
+  /** `source` is 'user' when the change came from typing or the toolbar. */
+  onChange: (value: string, source?: string) => void;
   placeholder?: string;
+  /** 'basic' offers only bold, italic, underline, lists and links, and lets Tab move focus. */
+  variant?: 'full' | 'basic';
+  /** Accessible name for the editing area. */
+  label?: string;
 }
 
 // Quill 2.0.3 emits every space as &nbsp;, so saved descriptions never wrap.
@@ -72,18 +78,44 @@ const formats = [
   'table',
 ];
 
+const basicModules = {
+  toolbar: [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link'], ['clean']],
+  keyboard: {
+    // Quill's Tab bindings would trap keyboard users inside the editor.
+    bindings: {
+      tab: false,
+      'remove tab': false,
+      indent: false,
+      outdent: false,
+      'indent code-block': false,
+      'outdent code-block': false,
+    },
+  },
+  clipboard: { matchVisual: false },
+};
+
+const basicFormats = ['bold', 'italic', 'underline', 'list', 'link'];
+
 export function RichTextEditor({
   value,
   onChange,
-  placeholder = "Start writing..."
+  placeholder = "Start writing...",
+  variant = 'full',
+  label,
 }: RichTextEditorProps) {
+  const ref = useRef<ReactQuill>(null);
+  useEffect(() => {
+    if (label) ref.current?.getEditor().root.setAttribute('aria-label', label);
+  }, [label]);
+
   return (
     <div className="rich-text-editor h-full">
       <ReactQuill
+        ref={ref}
         value={value}
-        onChange={onChange}
-        modules={modules}
-        formats={formats}
+        onChange={(v, _delta, source) => onChange(v, source)}
+        modules={variant === 'basic' ? basicModules : modules}
+        formats={variant === 'basic' ? basicFormats : formats}
         placeholder={placeholder}
         theme="snow"
         className="h-full flex flex-col"

@@ -27,6 +27,8 @@ const ResourceForm = named(() => import('./pages/ResourceForm'), 'ResourceForm')
 const Commands = named(() => import('./pages/Commands'), 'Commands');
 const Snippets = named(() => import('./pages/Snippets'), 'Snippets');
 const SnippetsIndex = named(() => import('./pages/SnippetsIndex'), 'SnippetsIndex');
+const MyEnglish = lazy(() => import('./pages/MyEnglish'));
+const MyEnglishEntry = lazy(() => import('./pages/MyEnglishEntry'));
 const Favourites = named(() => import('./pages/Favourites'), 'Favourites');
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const LibraryOrganizer = lazy(() => import('./pages/LibraryOrganizer'));
@@ -78,6 +80,8 @@ function AppRoutes() {
             <Route path="/commands" element={<Commands />} />
             <Route path="/snippets" element={<Snippets />} />
             <Route path="/snippets/folders" element={<SnippetsIndex />} />
+            <Route path="/my-english" element={<MyEnglish />} />
+            <Route path="/my-english/:id" element={<MyEnglishEntry />} />
             <Route path="/favourites" element={<Favourites />} />
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/ai/organize" element={<LibraryOrganizer />} />
@@ -110,6 +114,7 @@ function ThemedToaster() {
 
   return (
     <Toaster
+      containerClassName="no-print"
       position="top-right"
       toastOptions={{
         duration: 3500,

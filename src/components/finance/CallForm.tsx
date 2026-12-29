@@ -5,6 +5,7 @@ import { today, type Note } from '../../lib/financeCore';
 import { createPrediction, marketError, NO_ASSET } from '../../lib/financeReminders';
 import { cn } from '../../utils/cn';
 import { AssetPicker } from './AssetPicker';
+import { SimilarLessons } from './SimilarLessons';
 
 const tomorrow = () => today(new Date(Date.now() + 86_400_000));
 
@@ -117,6 +118,8 @@ export function CallForm({ noteId, notes, onSaved, onCancel }: { noteId?: string
           </select>
         </div>
       </div>
+
+      <SimilarLessons draft={priced ? { kind: asset.kind, symbol: asset.symbol } : { statement }} />
 
       {!ai && (
         <>

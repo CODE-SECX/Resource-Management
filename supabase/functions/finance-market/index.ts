@@ -1,7 +1,7 @@
 // Signed-in actions that need market data: search for assets, create a reminder or a price
-// prediction, and check now.
+// prediction, check now, and write the review of a closed prediction.
 // Secrets (all optional, each enables a source): METALS_DEV_API_KEY, TAVILY_API_KEY, COINGECKO_API_KEY.
-// GEMINI_API_KEY is needed only for predictions made by the AI.
+// GEMINI_API_KEY is needed only for predictions made by the AI and for reviews.
 
 import { corsHeaders, errorResponse, json, serviceClient, userClient } from '../_shared/http.ts';
 import { GEMINI_API_KEY, HttpError } from '../_shared/gemini.ts';
@@ -9,6 +9,8 @@ import { istDate } from '../_shared/financeAi.ts';
 import { financeOnly, ownedBy, type FinanceDb, type OwnerDb } from '../_shared/financeDb.ts';
 import { checkLimit, logUsage, rows } from '../_shared/financeData.ts';
 import { aiEstimate, priceHistory } from '../_shared/financePredict.ts';
+import { writeReview } from '../_shared/financeReview.ts';
+import type { Call, CallUpdate } from '../_shared/financeCore.ts';
 import { day, runChecks, storePrices } from '../_shared/financeCheck.ts';
 import { describeAsset, fetchPrices, MarketError, searchAssets } from '../_shared/financeMarket.ts';
 import { addDays, inr, STALE_DAYS, targetFromPercent } from '../_shared/financeTriggers.ts';
@@ -152,6 +154,28 @@ async function create(db: OwnerDb, body: Body) {
   return { ok: true };
 }
 
+/** Explains one closed prediction and saves the review. The outcome itself is never changed. */
+async function review(db: OwnerDb, userDb: FinanceDb, body: Body) {
+  if (!GEMINI_API_KEY) throw new HttpError(503, 'AI is not configured: set the GEMINI_API_KEY secret', 'ai_not_configured');
+  const id = text(body.call_id, 40);
+  const found = await one<Call>(db.from('finance_calls').select('*').eq('id', id));
+  if (!found || (found.outcome !== 'right' && found.outcome !== 'wrong')) bad('Only a prediction that was hit or missed can be reviewed');
+  const call = { ...found!, due_date: day(found!.due_date)!, start_date: day(found!.start_date), closest_date: day(found!.closest_date), result_date: day(found!.result_date) };
+  const today = istDate();
+  await checkLimit(userDb, today);
+  const updates = await rows<CallUpdate>(db.from('finance_call_updates').select('*').eq('call_id', id).order('created_at').limit(20));
+  const asset = call.asset_id ? await one<{ name: string }>(db.from('finance_assets').select('name').eq('id', call.asset_id)) : undefined;
+  let input = 0, output = 0;
+  try {
+    const written = await writeReview(call, updates, asset?.name, today, (i, o) => { input += i; output += o; });
+    const { error } = await db.from('finance_reviews').upsert([{ ...written, created_at: new Date().toISOString() }], { onConflict: 'call_id' });
+    if (error) throw error;
+    return { ok: true };
+  } finally {
+    await logUsage(userDb, input, output);
+  }
+}
+
 async function checkNow(db: OwnerDb) {
   const last = await one<{ ran_at: string }>(db.from('finance_job_runs').select('ran_at').eq('manual', true).order('ran_at', { ascending: false }).limit(1));
   if (last && Date.now() - new Date(last.ran_at).getTime() < 60_000) throw new HttpError(429, 'Checked a moment ago. Try again in a minute.');
@@ -174,6 +198,8 @@ Deno.serve(async (req) => {
         return json(await create(db, body));
       case 'predict':
         return json(await predict(db, financeOnly(caller), body));
+      case 'review':
+        return json(await review(db, financeOnly(caller), body));
       case 'check':
         return json(await checkNow(db));
       default:

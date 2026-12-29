@@ -1,6 +1,7 @@
 // Pure logic of the Finance assistant: turning Finance data into the records the model may see,
 // and checking that an answer contains no figure that isn't in them. No Deno or network APIs.
 import { isDue, isMine, scorecard, verdict, type Call, type Indicator, type Link, type Note } from './financeCore.ts';
+import type { Review } from './financeReport.ts';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MAX_CONTEXT_CHARS = 60_000;
@@ -21,6 +22,9 @@ const day = (date: string) => {
 
 const round = (n: number) => Number(n.toFixed(4));
 
+const reviewText = (r?: Review) =>
+  r && { whatWasRight: r.right_points, whatWasWrong: r.wrong_points, checkNextTime: r.next_time };
+
 export type SourceType = 'note' | 'call' | 'indicator' | 'scorecard' | 'reminder';
 export interface Source { type: SourceType; id: string; title: string }
 export interface FinanceRecord extends Source { alias: string; text: string }
@@ -33,14 +37,14 @@ export interface ReminderData {
   reason: string;
   latest?: { price: number; date: string; source: string; asset: string; unit: string };
 }
-export interface FinanceData { notes: Note[]; links: Link[]; calls: Call[]; indicators: Indicator[]; reminders?: ReminderData[] }
+export interface FinanceData { notes: Note[]; links: Link[]; calls: Call[]; indicators: Indicator[]; reminders?: ReminderData[]; reviews?: Review[] }
 
 /**
  * The records sent to the model, each one line of JSON (so text inside can't break out of it).
  * Every figure in them is calculated here. Notes are ordered by how well they match the question and
  * dropped from the end if they don't fit.
  */
-export function buildRecords({ notes, links, calls, indicators, reminders = [] }: FinanceData, question: string, today: string) {
+export function buildRecords({ notes, links, calls, indicators, reminders = [], reviews = [] }: FinanceData, question: string, today: string) {
   const records: FinanceRecord[] = [];
   const add = (alias: string, type: SourceType, id: string, title: string, body: Record<string, unknown>) =>
     records.push({ alias, type, id, title, text: JSON.stringify({ id: alias, type, ...body }) });
@@ -95,6 +99,7 @@ export function buildRecords({ notes, links, calls, indicators, reminders = [] }
       reasoning: c.reasoning.slice(0, 500),
       lesson: c.lesson.slice(0, 500),
       aboutNote: c.note_id ? titles.get(c.note_id) : undefined,
+      review: reviewText(reviews.find((r) => r.call_id === c.id && r.outcome === c.outcome)),
     }));
 
   indicators.forEach((ind, i) => {

@@ -679,6 +679,25 @@
   .english-print tr { break-inside: avoid; }
 }
 
+/* Finance accuracy report: black on white on paper, whatever the theme. */
+@media print {
+  html:has(.finance-report),
+  html:has(.finance-report) .bg-background {
+    background: #fff !important;
+    color-scheme: light;
+  }
+  .finance-report, .finance-report * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .finance-report thead { display: table-header-group; }
+  .finance-report tr, .finance-report li, .finance-report article { break-inside: avoid; }
+  .finance-report h2, .finance-report h3 { break-after: avoid; }
+  /* Paper can't be clicked, so the address is written out. */
+  .finance-report a[href^='http']::after { content: ' (' attr(href) ')'; overflow-wrap: anywhere; }
+}
+
 /* ==========================================================================
    Print styles
    ========================================================================== */

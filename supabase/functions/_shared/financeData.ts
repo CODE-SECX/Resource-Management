@@ -4,6 +4,7 @@ import { istDate, type FinanceData, type ReminderData } from './financeAi.ts';
 import type { FinanceDb } from './financeDb.ts';
 import { day } from './financeCheck.ts';
 import type { Call, Indicator, Link, Note, Reading } from './financeCore.ts';
+import type { Review } from './financeReport.ts';
 
 export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const { data, error } = await query;
@@ -23,7 +24,13 @@ export async function loadData(db: FinanceDb): Promise<FinanceData> {
   const text = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
   const fix = <T extends object>(list: T[]) => list.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, text(v)])) as T);
   const dated = fix(readings).map((r) => ({ ...r, as_of: r.as_of.slice(0, 10) }));
+  // Skipped if the reviews migration hasn't been applied.
+  const reviews = await rows<Review>(db.from('finance_reviews').select('*').limit(500)).catch((error) => {
+    console.warn('Reviews not loaded', error);
+    return [] as Review[];
+  });
   return {
+    reviews,
     links,
     notes: fix(notes).map((n) => ({ ...n, happened_on: n.happened_on?.slice(0, 10) ?? null })),
     calls: fix(calls).map((c) => ({ ...c, due_date: c.due_date.slice(0, 10) })),

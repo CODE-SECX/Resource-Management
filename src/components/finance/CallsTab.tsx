@@ -201,6 +201,7 @@ export function CallsTab({ calls, updates, notes, onChanged }: { calls: Call[]; 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Say what you expect, then let time score you.</p>
         <div className="flex flex-wrap gap-2">
+          <Link to="/finance/report" className="btn-ghost">Accuracy report</Link>
           {open.some((c) => c.asset_id) && (
             <button type="button" className="btn-secondary" onClick={check} disabled={checking}>
               <RefreshCw className={cn('h-4 w-4', checking && 'animate-spin')} />

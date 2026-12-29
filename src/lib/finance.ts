@@ -1,6 +1,7 @@
 // Data access for Finance. RLS limits every query to the signed-in user.
 import { supabase } from './supabase';
 import type { Call, CallUpdate, Indicator, Link, Note, Outcome, Reading } from './financeCore';
+import type { ReportAsset, Review } from './financeReport';
 
 type Response<T> = PromiseLike<{ data: T | null; error: unknown }>;
 
@@ -65,6 +66,25 @@ export async function ackPrediction(id: string) {
   const { error } = await supabase.rpc('finance_ack_prediction', { p_id: id });
   if (error) throw error;
 }
+/** What the report and the lessons are built from. `reviews` is null until their migration is applied. */
+export async function getReportData() {
+  const [calls, assets, reviews, updates] = await Promise.all([
+    getCalls(),
+    supabase.from('finance_assets').select('id, kind, symbol, name').limit(1000),
+    supabase.from('finance_reviews').select('*').limit(1000),
+    getCallUpdates(),
+  ]);
+  if (reviews.error) console.warn('Reviews not loaded', reviews.error);
+  if (assets.error) console.warn('Assets not loaded', assets.error);
+  return {
+    calls,
+    updates,
+    assets: (assets.data ?? []) as ReportAsset[],
+    reviews: reviews.error ? null : (reviews.data as Review[]),
+  };
+}
+export type ReportData = Awaited<ReturnType<typeof getReportData>>;
+
 export const deleteCall = (id: string) => run(supabase.from('finance_calls').delete().eq('id', id));
 
 export const addIndicator = (name: string, unit: string) => run(supabase.from('finance_indicators').insert({ name, unit }));

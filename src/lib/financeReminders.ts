@@ -88,6 +88,8 @@ export interface NewPrediction {
 }
 export const createPrediction = (prediction: NewPrediction) => market<{ ok: true }>({ action: 'predict', ...prediction });
 
+export const writeReview = (call_id: string) => market<{ ok: true }>({ action: 'review', call_id });
+
 /** The server's own message where it sent one. */
 export const marketError = (e: unknown, fallback: string) =>
   e instanceof AiError && e.message !== 'AI request failed' ? e.message : `${fallback} Check that the finance-market function is deployed.`;

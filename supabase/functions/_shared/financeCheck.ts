@@ -47,13 +47,13 @@ export async function storePrices(db: OwnerDb, asset: { id: string; source: stri
   ));
 }
 
-interface SearchResult { title: string; url: string; content: string; published: string | null }
+export interface SearchResult { title: string; url: string; content: string; published: string | null }
 
-async function searchNews(query: string): Promise<SearchResult[]> {
+export async function searchNews(query: string, options: Record<string, unknown> = { time_range: 'week' }): Promise<SearchResult[]> {
   const res = await fetch('https://api.tavily.com/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('TAVILY_API_KEY')}` },
-    body: JSON.stringify({ query, topic: 'news', search_depth: 'basic', time_range: 'week', max_results: 5 }),
+    body: JSON.stringify({ query, topic: 'news', search_depth: 'basic', max_results: 5, ...options }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`Web search failed (${res.status})`);

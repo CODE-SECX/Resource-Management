@@ -21,6 +21,9 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
   - **Predictions** tab: price predictions (yours or the AI's) are saved with the price basis, starting price and target, checked daily and closed as Hit, Missed or Unverifiable (data missing). Other predictions you score yourself. Saved predictions cannot be edited, only given update notes. Your results and the AI's are scored separately. A hit means a daily price reached the target before the deadline; gold and silver are international spot in INR. Setup (after the Later steps):
     1. Run `supabase/migrations/20270101_add_finance_predictions.sql`
     2. `npx supabase functions deploy finance-market finance-ai` and `npx supabase functions deploy finance-daily --no-verify-jwt`
+  - **Accuracy report** (`/finance/report`): hit rates for you and the AI, overall and by asset type, time frame and confidence, with sample sizes; repeated mistakes, a checklist and a print view. **Write review** explains a closed prediction with likely reasons from news of that period (links shown; possible explanations, not proven causes). Lessons from similar predictions appear when you write a new one. A review uses one AI request and one Tavily search. Deleted predictions are not counted. Setup (after the Predictions steps):
+    1. Run `supabase/migrations/20270102_add_finance_reviews.sql`
+    2. `npx supabase functions deploy finance-market finance-ai`
 - **AI Assistant** (`/ai`):
   - **Ask**: questions answered **only from your own content**, with links to the source items
   - **Search**: semantic search (by meaning) plus exact title matches

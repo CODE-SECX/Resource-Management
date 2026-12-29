@@ -118,13 +118,13 @@ async function predict(db: OwnerDb, userDb: FinanceDb, body: Body) {
     }
   }
 
-  const { error } = await db.from('finance_calls').insert({
+  const { data, error } = await db.from('finance_calls').insert({
     statement, reasoning, confidence, due_date: due, note_id: noteId, made_by: madeBy,
     asset_id: asset.id, basis: `${asset.name} · ${asset.source} · ${asset.unit} · INR`,
     start_price: start.price, start_date: start.date, target_price: target, percent: change, direction,
-  });
+  }).select('id').single();
   if (error) throw error;
-  return { ok: true };
+  return { ok: true, id: (data as { id: string }).id };
 }
 
 async function create(db: OwnerDb, body: Body) {
@@ -149,9 +149,9 @@ async function create(db: OwnerDb, body: Body) {
   } else if (type !== 'none') {
     bad('Unknown trigger');
   }
-  const { error } = await db.from('finance_reminders').insert({ title, note: text(body.note, 2000), trigger_type: type, ...trigger });
+  const { data, error } = await db.from('finance_reminders').insert({ title, note: text(body.note, 2000), trigger_type: type, ...trigger }).select('id').single();
   if (error) throw error;
-  return { ok: true };
+  return { ok: true, id: (data as { id: string }).id };
 }
 
 /** Explains one closed prediction and saves the review. The outcome itself is never changed. */

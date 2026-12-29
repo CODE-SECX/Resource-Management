@@ -67,7 +67,7 @@ export interface NewReminder {
 }
 
 const market = <T>(body: Record<string, unknown>) => callAi<T>(body, 'finance-market');
-export const createReminder = (reminder: NewReminder) => market<{ ok: true }>({ action: 'create', ...reminder });
+export const createReminder = (reminder: NewReminder) => market<{ ok: true; id: string }>({ action: 'create', ...reminder });
 export const searchAssets = (kind: AssetKind, query: string) => market<{ results: { symbol: string; name: string }[] }>({ action: 'search', kind, query });
 export const checkNow = () => market<{ checked: number; triggered: number; errors: string }>({ action: 'check' });
 
@@ -86,7 +86,7 @@ export interface NewPrediction {
   confidence?: number;
   reasoning?: string;
 }
-export const createPrediction = (prediction: NewPrediction) => market<{ ok: true }>({ action: 'predict', ...prediction });
+export const createPrediction = (prediction: NewPrediction) => market<{ ok: true; id: string }>({ action: 'predict', ...prediction });
 
 export const writeReview = (call_id: string) => market<{ ok: true }>({ action: 'review', call_id });
 

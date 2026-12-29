@@ -9,8 +9,8 @@ const FIXED: Partial<Record<AssetKind, [string, string][]>> = {
 };
 
 /** Picks something with a tracked price: a fixed list, or a search for funds and coins. */
-export function AssetPicker({ value: { kind, symbol }, onChange }: { value: AssetChoice; onChange: (choice: AssetChoice) => void }) {
-  const [query, setQuery] = useState('');
+export function AssetPicker({ value: { kind, symbol }, onChange, initialQuery = '' }: { value: AssetChoice; onChange: (choice: AssetChoice) => void; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
   const [found, setFound] = useState<{ symbol: string; name: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const fixed = FIXED[kind];

@@ -51,6 +51,11 @@ export type CallInput = Pick<Call, 'statement' | 'reasoning' | 'confidence' | 'd
 
 /** A prediction you score yourself. Price predictions are saved by the server (createPrediction). */
 export const addCall = (input: CallInput) => run(supabase.from('finance_calls').insert(input));
+const insertedId = (table: string, row: Record<string, unknown>) =>
+  run<{ id: string }>(supabase.from(table).insert(row).select('id').single()).then((r) => r.id);
+export const createCall = (input: CallInput) => insertedId('finance_calls', input);
+export const createIndicator = (name: string, unit: string) => insertedId('finance_indicators', { name, unit });
+export const createLink = (link: Omit<Link, 'id'>) => insertedId('finance_links', link);
 export const addCallUpdate = (call_id: string, body: string) => run(supabase.from('finance_call_updates').insert({ call_id, body }));
 
 /** Empty if the predictions migration hasn't been applied, so the rest of Finance still loads. */

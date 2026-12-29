@@ -1,4 +1,5 @@
-// Finance assistant: answers questions from the caller's Finance data and nothing else.
+// Finance assistant: answers questions from the caller's Finance data and nothing else, and drafts
+// new entries from text the user gives. It never saves an entry: the app does, once the user confirms.
 //
 // Secrets: GEMINI_API_KEY (required), GEMINI_MODEL, FINANCE_AI_DAILY_LIMIT (default 100).
 //
@@ -12,6 +13,7 @@ import { corsHeaders, errorResponse, json, userClient } from '../_shared/http.ts
 import { ANSWER_SCHEMA, SYSTEM_PROMPT, buildRecords, istDate, unsupportedFigures, type Source } from '../_shared/financeAi.ts';
 import { financeOnly, type FinanceDb } from '../_shared/financeDb.ts';
 import { checkLimit, loadData, loadReminders, logUsage } from '../_shared/financeData.ts';
+import { cleanDraft, DRAFT_PROMPT, DRAFT_SCHEMA, draftRecords, MAX_INPUT_CHARS } from '../_shared/financeDraft.ts';
 
 const MAX_QUESTION_CHARS = 1_000;
 
@@ -74,6 +76,29 @@ async function ask(db: FinanceDb, body: { question?: unknown; history?: unknown 
   }
 }
 
+async function draft(db: FinanceDb, body: { text?: unknown }) {
+  const input = String(body.text ?? '').trim();
+  if (input.length < 10) throw new HttpError(400, 'Write a sentence or two first');
+  if (input.length > MAX_INPUT_CHARS) throw new HttpError(400, `Keep it under ${MAX_INPUT_CHARS} characters`);
+  const today = istDate();
+  await checkLimit(db, today);
+  const data = await loadData(db);
+  const context = { input, today, notes: data.notes, links: data.links, indicators: data.indicators };
+  const { text: existing, aliases } = draftRecords(context);
+  let inputTokens = 0, outputTokens = 0;
+  try {
+    const out = await generateJson<Record<string, unknown>>({
+      system: DRAFT_PROMPT,
+      schema: DRAFT_SCHEMA,
+      prompt: `Today is ${today}.\n\nExisting entries:\n${existing || 'none'}\n\nThe user's text:\n${JSON.stringify(input)}`,
+      onUsage: (i, o) => { inputTokens += i; outputTokens += o; },
+    });
+    return cleanDraft(out, context, aliases);
+  } finally {
+    await logUsage(db, inputTokens, outputTokens);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -81,7 +106,8 @@ Deno.serve(async (req) => {
   try {
     if (!GEMINI_API_KEY) throw new HttpError(503, 'AI is not configured: set the GEMINI_API_KEY secret', 'ai_not_configured');
     const db = financeOnly((await userClient(req)).db as SupabaseClient);
-    return json(await ask(db, await req.json().catch(() => ({}))));
+    const body = await req.json().catch(() => ({}));
+    return json(await (body.action === 'draft' ? draft(db, body) : ask(db, body)));
   } catch (err) {
     return errorResponse(err);
   }

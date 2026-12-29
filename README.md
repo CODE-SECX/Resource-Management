@@ -24,6 +24,7 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
   - **Accuracy report** (`/finance/report`): hit rates for you and the AI, overall and by asset type, time frame and confidence, with sample sizes; repeated mistakes, a checklist and a print view. **Write review** explains a closed prediction with likely reasons from news of that period (links shown; possible explanations, not proven causes). Lessons from similar predictions appear when you write a new one. A review uses one AI request and one Tavily search. Deleted predictions are not counted. Setup (after the Predictions steps):
     1. Run `supabase/migrations/20270102_add_finance_reviews.sql`
     2. `npx supabase functions deploy finance-market finance-ai`
+  - **Add with AI** tab: write in your own words and get draft notes, cause-and-effect links, indicator readings, predictions and reminders. Nothing is saved until you confirm, and a batch can be undone. It reads only your Finance data, warns about similar notes and links that contradict or loop, leaves links your text does not state unticked, and drops figures you did not give. It cannot tell whether a cause and effect is true. Setup: `npx supabase functions deploy finance-ai finance-market`
 - **AI Assistant** (`/ai`):
   - **Ask**: questions answered **only from your own content**, with links to the source items
   - **Search**: semantic search (by meaning) plus exact title matches

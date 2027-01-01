@@ -56,6 +56,10 @@ export interface CallUpdate { id: string; call_id: string; body: string; created
 export interface Reading { as_of: string; value: number }
 export interface Indicator { id: string; name: string; unit: string; readings: Reading[] }
 
+/** Limits on the PDFs attached to a note. */
+export const MAX_PDF_BYTES = 20 * 1024 * 1024;
+export const MAX_FILES_PER_NOTE = 10;
+
 /** The structure each kind of note is written in. */
 export const TEMPLATES: Record<NoteKind, { label: string; hint: string; sections: { key: string; label: string; prompt: string }[] }> = {
   concept: {

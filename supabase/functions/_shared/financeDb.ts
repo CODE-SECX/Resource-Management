@@ -41,6 +41,7 @@ export function ownedBy(admin: SupabaseClient, userId: string) {
         insert: (row: Record<string, unknown>) => table(name).insert(own(row)),
         upsert: (rows: Record<string, unknown>[], options: { onConflict: string }) => table(name).upsert(rows.map(own), options),
         update: (values: Record<string, unknown>) => table(name).update(values).eq('user_id', userId),
+        delete: () => table(name).delete().eq('user_id', userId),
       };
     },
   };

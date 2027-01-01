@@ -25,6 +25,7 @@ const MIGRATIONS = [
   '20270101_add_finance_predictions.sql',
   '20270102_add_finance_reviews.sql',
   '20270103_add_snippet_categories_and_sharing.sql',
+  '20270104_add_finance_files.sql',
 ];
 
 const BASE_SCHEMA = /* sql */ `

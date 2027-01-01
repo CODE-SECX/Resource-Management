@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import type { Category, Subcategory, Tag } from '../lib/supabase';
+import type { SnippetCategory, SnippetSubcategory } from '../lib/snippetCategories';
 import { AUTO, LANGUAGES, inferLanguage } from '../lib/languages';
 import { normalizeTags, type Snippet, type SnippetInput } from '../lib/snippets';
 import { CodeEditor } from './CodeEditor';
@@ -10,9 +10,10 @@ import { Modal } from './Modal';
 interface SnippetFormModalProps {
   /** The snippet being edited, or null to add a new one. */
   snippet: Snippet | null;
-  categories: Category[];
-  subcategories: Subcategory[];
-  tagOptions: Tag[];
+  categories: SnippetCategory[];
+  subcategories: SnippetSubcategory[];
+  /** Tags used on other files, most used first. */
+  tagOptions: string[];
   onSave: (input: SnippetInput) => Promise<unknown>;
   onClose: () => void;
 }
@@ -35,26 +36,10 @@ export function SnippetFormModal({ snippet, categories, subcategories, tagOption
 
   const subOptions = useMemo(() => subcategories.filter((s) => s.category_id === categoryId), [subcategories, categoryId]);
 
-  // Tags from the taxonomy that fit the chosen folder come first, so they're a click away.
   const suggestions = useMemo(() => {
     const taken = new Set(tags.map((t) => t.toLowerCase()));
-    const subIds = new Set(subOptions.map((s) => s.id));
-    const rank = (t: Tag) =>
-      t.subcategory_id && t.subcategory_id === subcategoryId ? 0
-      : t.category_id && t.category_id === categoryId ? 1
-      : t.subcategory_id && subIds.has(t.subcategory_id) ? 2
-      : 3;
-    const seen = new Set<string>();
-    return [...tagOptions]
-      .sort((a, b) => rank(a) - rank(b))
-      .filter((t) => {
-        const key = t.name.toLowerCase();
-        if (taken.has(key) || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .slice(0, MAX_SUGGESTIONS);
-  }, [tagOptions, tags, categoryId, subcategoryId, subOptions]);
+    return tagOptions.filter((t) => !taken.has(t.toLowerCase())).slice(0, MAX_SUGGESTIONS);
+  }, [tagOptions, tags]);
 
   const changeFileName = (value: string) => {
     setFileName(value);
@@ -182,6 +167,8 @@ export function SnippetFormModal({ snippet, categories, subcategories, tagOption
           </div>
         </div>
 
+        {categories.length === 0 && <p className="form-hint">To add categories, use “Manage categories” on the Code page.</p>}
+
         <div className="form-group">
           <label htmlFor="snippet-tags" className="form-label">Tags</label>
           <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
@@ -206,15 +193,15 @@ export function SnippetFormModal({ snippet, categories, subcategories, tagOption
           </div>
           {suggestions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-xs text-muted-foreground">From your taxonomy:</span>
+              <span className="text-xs text-muted-foreground">Used before:</span>
               {suggestions.map((t) => (
                 <button
-                  key={t.id}
+                  key={t}
                   type="button"
-                  onClick={() => setTags(normalizeTags([...tags, t.name]))}
+                  onClick={() => setTags(normalizeTags([...tags, t]))}
                   className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
                 >
-                  + {t.name}
+                  + {t}
                 </button>
               ))}
             </div>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Code2, Plus, Search, X } from 'lucide-react';
+import { Code2, FolderCog, Plus, Search, X } from 'lucide-react';
+import { ManageCodeCategories } from '../components/ManageCodeCategories';
+import { ShareSnippetModal } from '../components/ShareSnippetModal';
 import { SnippetFormModal } from '../components/SnippetFormModal';
 import { SnippetView } from '../components/SnippetView';
 import { SectionTabs } from '../components/SectionTabs';
@@ -10,7 +12,9 @@ import { languageLabel } from '../lib/languages';
 import { matchesWords, searchWords, type Snippet } from '../lib/snippets';
 
 export function Snippets() {
-  const { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove } = useSnippets();
+  const { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove, reload, shares, share, unshare } = useSnippets();
+  const [sharing, setSharing] = useState<Snippet | null>(null);
+  const [managing, setManaging] = useState(false);
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [languageFilter, setLanguageFilter] = useState('');
@@ -22,19 +26,21 @@ export function Snippets() {
   const tags = useMemo(() => [...new Set(snippets.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b)), [snippets]);
 
   const words = useMemo(() => searchWords(query), [query]);
+  // A category deleted in the manage window stops filtering.
+  const activeCategory = categoryById.has(categoryFilter) ? categoryFilter : '';
   const visible = useMemo(
     () =>
       snippets.filter((s) => {
-        if (categoryFilter && s.category_id !== categoryFilter) return false;
+        if (activeCategory && s.category_id !== activeCategory) return false;
         if (languageFilter && s.language !== languageFilter) return false;
         if (tagFilter && !s.tags.includes(tagFilter)) return false;
         const folders = [categoryById.get(s.category_id ?? '')?.name, subcategoryById.get(s.subcategory_id ?? '')?.name];
         return matchesWords(s, words, folders.filter((n): n is string => Boolean(n)));
       }),
-    [snippets, words, categoryFilter, languageFilter, tagFilter, categoryById, subcategoryById]
+    [snippets, words, activeCategory, languageFilter, tagFilter, categoryById, subcategoryById]
   );
 
-  const filtering = Boolean(query.trim() || categoryFilter || languageFilter || tagFilter);
+  const filtering = Boolean(query.trim() || activeCategory || languageFilter || tagFilter);
   const clearFilters = () => {
     setQuery('');
     setCategoryFilter('');
@@ -49,10 +55,16 @@ export function Snippets() {
         subtitle="Keep code you want to reuse, formatted and colored like your editor. Stored for reference only, never run"
         className="mb-0"
         actions={
-          <button onClick={() => setEditing('new')} className="btn-primary" disabled={loading || loadFailed}>
-            <Plus className="h-4 w-4" />
-            Add snippet
-          </button>
+          <>
+            <button onClick={() => setManaging(true)} className="btn-secondary" disabled={loading || loadFailed}>
+              <FolderCog className="h-4 w-4" />
+              Manage categories
+            </button>
+            <button onClick={() => setEditing('new')} className="btn-primary" disabled={loading || loadFailed}>
+              <Plus className="h-4 w-4" />
+              Add snippet
+            </button>
+          </>
         }
       />
 
@@ -71,7 +83,7 @@ export function Snippets() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="input-primary w-auto" aria-label="Filter by category">
+          <select value={activeCategory} onChange={(e) => setCategoryFilter(e.target.value)} className="input-primary w-auto" aria-label="Filter by category">
             <option value="">All categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
@@ -111,7 +123,7 @@ export function Snippets() {
         </div>
       ) : loadFailed ? (
         <div className="card p-8 text-center text-sm text-muted-foreground">
-          Could not load your snippets. Check your connection and that the snippets migration has been applied, then reload.
+          Could not load your snippets. Check your connection and that the snippet migrations have been applied, then reload.
         </div>
       ) : visible.length === 0 ? (
         <div className="card p-10 text-center">
@@ -129,11 +141,27 @@ export function Snippets() {
               category={categoryById.get(s.category_id ?? '')}
               subcategory={subcategoryById.get(s.subcategory_id ?? '')}
               collapseAfter={18}
+              shared={shares.has(s.id)}
+              onShare={() => setSharing(s)}
               onEdit={() => setEditing(s)}
               onDelete={() => remove(s)}
             />
           ))}
         </div>
+      )}
+
+      {managing && (
+        <ManageCodeCategories categories={categories} subcategories={subcategories} onChanged={reload} onClose={() => setManaging(false)} />
+      )}
+
+      {sharing && (
+        <ShareSnippetModal
+          snippet={sharing}
+          token={shares.get(sharing.id)}
+          onShare={() => share(sharing.id)}
+          onUnshare={() => unshare(sharing.id)}
+          onClose={() => setSharing(null)}
+        />
       )}
 
       {editing && (

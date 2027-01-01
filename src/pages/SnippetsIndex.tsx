@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Code2, FileCode, Folder, FolderOpen, Plus, Search } from 'lucide-react';
+import { ChevronRight, Code2, FileCode, Folder, FolderCog, FolderOpen, Plus, Search } from 'lucide-react';
+import { ManageCodeCategories } from '../components/ManageCodeCategories';
+import { ShareSnippetModal } from '../components/ShareSnippetModal';
 import { SnippetFormModal } from '../components/SnippetFormModal';
 import { SnippetView } from '../components/SnippetView';
 import { SectionTabs } from '../components/SectionTabs';
@@ -24,7 +26,9 @@ const count = (f: FolderNode): number => f.files.length + f.children.reduce((n, 
 
 // The same snippets as the list, laid out like a file explorer: category > sub-category > file.
 export function SnippetsIndex() {
-  const { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove } = useSnippets();
+  const { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove, reload, shares, share, unshare } = useSnippets();
+  const [sharing, setSharing] = useState<Snippet | null>(null);
+  const [managing, setManaging] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -50,7 +54,7 @@ export function SnippetsIndex() {
         .map((sub) => ({
           key: `sub:${sub.id}`,
           name: sub.name,
-          color: sub.color ?? cat.color,
+          color: cat.color,
           files: inCat.filter((s) => s.subcategory_id === sub.id).sort(byName),
           children: [],
         }))
@@ -132,10 +136,16 @@ export function SnippetsIndex() {
         subtitle="Browse your snippets folder by folder. Stored for reference only, never run"
         className="mb-0"
         actions={
-          <button onClick={() => setEditing('new')} className="btn-primary" disabled={loading || loadFailed}>
-            <Plus className="h-4 w-4" />
-            Add snippet
-          </button>
+          <>
+            <button onClick={() => setManaging(true)} className="btn-secondary" disabled={loading || loadFailed}>
+              <FolderCog className="h-4 w-4" />
+              Manage categories
+            </button>
+            <button onClick={() => setEditing('new')} className="btn-primary" disabled={loading || loadFailed}>
+              <Plus className="h-4 w-4" />
+              Add snippet
+            </button>
+          </>
         }
       />
 
@@ -148,7 +158,7 @@ export function SnippetsIndex() {
         </div>
       ) : loadFailed ? (
         <div className="card p-8 text-center text-sm text-muted-foreground">
-          Could not load your snippets. Check your connection and that the snippets migration has been applied, then reload.
+          Could not load your snippets. Check your connection and that the snippet migrations have been applied, then reload.
         </div>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
@@ -182,6 +192,8 @@ export function SnippetsIndex() {
                 snippet={selected}
                 category={categoryById.get(selected.category_id ?? '') ?? categoryById.get(subcategoryById.get(selected.subcategory_id ?? '')?.category_id ?? '')}
                 subcategory={subcategoryById.get(selected.subcategory_id ?? '')}
+                shared={shares.has(selected.id)}
+                onShare={() => setSharing(selected)}
                 onEdit={() => setEditing(selected)}
                 onDelete={() => remove(selected)}
               />
@@ -195,6 +207,20 @@ export function SnippetsIndex() {
             )}
           </section>
         </div>
+      )}
+
+      {managing && (
+        <ManageCodeCategories categories={categories} subcategories={subcategories} onChanged={reload} onClose={() => setManaging(false)} />
+      )}
+
+      {sharing && (
+        <ShareSnippetModal
+          snippet={sharing}
+          token={shares.get(sharing.id)}
+          onShare={() => share(sharing.id)}
+          onUnshare={() => unshare(sharing.id)}
+          onClose={() => setSharing(null)}
+        />
       )}
 
       {editing && (

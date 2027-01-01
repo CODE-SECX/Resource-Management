@@ -17,12 +17,14 @@ const MIGRATIONS = [
   '20250919_update_tags_uniqueness_per_location.sql',
   '20261026_add_ai_embeddings.sql',
   '20261027_add_taxonomy_inspector.sql',
+  '20261226_add_snippets.sql',
   '20261228_add_my_english.sql',
   '20261229_add_finance.sql',
   '20261230_add_finance_ai.sql',
   '20261231_add_finance_reminders.sql',
   '20270101_add_finance_predictions.sql',
   '20270102_add_finance_reviews.sql',
+  '20270103_add_snippet_categories_and_sharing.sql',
 ];
 
 const BASE_SCHEMA = /* sql */ `
@@ -99,10 +101,11 @@ export type Db = PGlite & {
   admin: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 };
 
-export async function createDb(): Promise<Db> {
+/** `before` stops short of that migration, so a test can add data and then apply it. */
+export async function createDb({ before }: { before?: string } = {}): Promise<Db> {
   const pg = await PGlite.create({ extensions: { vector, pg_trgm } });
   await pg.exec(BASE_SCHEMA);
-  for (const file of MIGRATIONS) {
+  for (const file of before ? MIGRATIONS.slice(0, MIGRATIONS.indexOf(before)) : MIGRATIONS) {
     try {
       await pg.exec(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'));
     } catch (e) {

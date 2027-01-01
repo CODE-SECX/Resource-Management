@@ -1,12 +1,15 @@
-import { ChevronRight, FileCode, Pencil, Trash2 } from 'lucide-react';
-import type { Category, Subcategory } from '../lib/supabase';
+import { ChevronRight, FileCode, Pencil, Share2, Trash2 } from 'lucide-react';
+import type { SnippetCategory, SnippetSubcategory } from '../lib/snippetCategories';
 import type { Snippet } from '../lib/snippets';
 import { CodeBlock } from './CodeBlock';
 
 interface SnippetViewProps {
   snippet: Snippet;
-  category?: Category;
-  subcategory?: Subcategory;
+  category?: SnippetCategory;
+  subcategory?: SnippetSubcategory;
+  /** Has a public link. */
+  shared?: boolean;
+  onShare: () => void;
   /** Collapse long code after this many lines (omit to show it all). */
   collapseAfter?: number;
   onEdit: () => void;
@@ -14,7 +17,7 @@ interface SnippetViewProps {
 }
 
 // One snippet: where it lives, what it is, and the code itself.
-export function SnippetView({ snippet, category, subcategory, collapseAfter, onEdit, onDelete }: SnippetViewProps) {
+export function SnippetView({ snippet, category, subcategory, collapseAfter, shared, onShare, onEdit, onDelete }: SnippetViewProps) {
   return (
     <article className="card overflow-hidden">
       <header className="flex items-start gap-3 px-4 py-3">
@@ -35,6 +38,15 @@ export function SnippetView({ snippet, category, subcategory, collapseAfter, onE
           )}
         </div>
         <div className="flex shrink-0 items-center">
+          <button
+            onClick={onShare}
+            className={shared ? 'btn-ghost text-primary' : 'btn-ghost'}
+            aria-label={shared ? 'Public link (shared)' : 'Share snippet'}
+            title={shared ? 'Shared publicly' : 'Share'}
+          >
+            <Share2 className="h-4 w-4" />
+            {shared && <span className="text-xs font-medium">Public</span>}
+          </button>
           <button onClick={onEdit} className="btn-ghost" aria-label="Edit snippet" title="Edit">
             <Pencil className="h-4 w-4" />
           </button>

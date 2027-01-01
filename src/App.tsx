@@ -20,6 +20,7 @@ const ResourceDetail = named(() => import('./pages/ResourceDetail'), 'ResourceDe
 const LearningDetail = named(() => import('./pages/LearningDetail'), 'LearningDetail');
 const PublicLearning = lazy(() => import('./pages/PublicLearning'));
 const PublicResource = lazy(() => import('./pages/PublicResource'));
+const PublicSnippet = lazy(() => import('./pages/PublicSnippet'));
 const StickyNotes = lazy(() => import('./pages/StickyNotes'));
 const Taxonomy = lazy(() => import('./pages/Taxonomy'));
 const LearningForm = named(() => import('./pages/LearningForm'), 'LearningForm');
@@ -110,6 +111,7 @@ function PublicRoutes() {
         <Routes>
           <Route path="/learning/:token" element={<PublicLearning />} />
           <Route path="/resource/:token" element={<PublicResource />} />
+          <Route path="/code/:token" element={<PublicSnippet />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

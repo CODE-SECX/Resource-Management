@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
-import { getSubcategories, getTags, supabase, type Category, type Subcategory, type Tag } from '../lib/supabase';
+import { getSnippetCategories, type SnippetCategory, type SnippetSubcategory } from '../lib/snippetCategories';
+import { createShare, getShares, removeShare } from '../lib/snippetSharing';
 import { createSnippet, deleteSnippet, getSnippets, updateSnippet, type Snippet, type SnippetInput } from '../lib/snippets';
 
-// Loads the snippets together with the taxonomy they point at, and wraps create / edit / delete.
+// Loads the snippets with the Code page's categories and public links, and wraps the changes to them.
 export function useSnippets() {
   const { user } = useAuth();
   const userId = user?.id;
   const [snippets, setSnippets] = useState<Snippet[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
-  const [tagOptions, setTagOptions] = useState<Tag[]>([]);
+  const [categories, setCategories] = useState<SnippetCategory[]>([]);
+  const [subcategories, setSubcategories] = useState<SnippetSubcategory[]>([]);
+  const [shares, setShares] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -20,19 +21,17 @@ export function useSnippets() {
     let cancelled = false;
     (async () => {
       try {
-        const [items, cats, subs, tags] = await Promise.all([
+        const [items, folders, links] = await Promise.all([
           getSnippets(),
-          supabase.from('categories').select('*').eq('user_id', userId).order('name'),
-          getSubcategories(userId),
-          // Tag suggestions are a nicety: never fail the page over them.
-          getTags(userId).catch(() => [] as Tag[]),
+          getSnippetCategories(),
+          // Sharing is extra: never fail the page over it.
+          getShares().catch(() => new Map<string, string>()),
         ]);
-        if (cats.error) throw cats.error;
         if (cancelled) return;
         setSnippets(items);
-        setCategories(cats.data || []);
-        setSubcategories(subs);
-        setTagOptions(tags);
+        setCategories(folders.categories);
+        setSubcategories(folders.subcategories);
+        setShares(links);
       } catch (error) {
         console.error('Error loading snippets:', error);
         if (!cancelled) setLoadFailed(true);
@@ -47,6 +46,35 @@ export function useSnippets() {
 
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const subcategoryById = useMemo(() => new Map(subcategories.map((s) => [s.id, s])), [subcategories]);
+
+  // Deleting a folder also unfiles its snippets in the database, so both are read again.
+  const reload = useCallback(async () => {
+    const [items, folders] = await Promise.all([getSnippets(), getSnippetCategories()]);
+    setSnippets(items);
+    setCategories(folders.categories);
+    setSubcategories(folders.subcategories);
+  }, []);
+
+  const share = useCallback(async (id: string) => {
+    const token = await createShare(id);
+    setShares((prev) => new Map(prev).set(id, token));
+  }, []);
+
+  const unshare = useCallback(async (id: string) => {
+    await removeShare(id);
+    setShares((prev) => {
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  /** Tags already used on files, most used first. */
+  const tagOptions = useMemo(() => {
+    const used = new Map<string, number>();
+    snippets.forEach((s) => s.tags.forEach((t) => used.set(t, (used.get(t) ?? 0) + 1)));
+    return [...used.keys()].sort((a, b) => used.get(b)! - used.get(a)! || a.localeCompare(b));
+  }, [snippets]);
 
   /** Creates the snippet, or updates it when `id` is given. Throws on failure so a form can stay open. */
   const save = useCallback(async (id: string | null, input: SnippetInput) => {
@@ -80,5 +108,5 @@ export function useSnippets() {
     }
   }, []);
 
-  return { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove };
+  return { snippets, categories, subcategories, tagOptions, categoryById, subcategoryById, loading, loadFailed, save, remove, reload, shares, share, unshare };
 }

@@ -616,6 +616,30 @@
   }
 }
 
+/* Finance notes: the reading style above at note size, plus the editor's size, alignment
+   and indent classes, which Quill only styles inside the editor itself. */
+.article-content.note-rich { max-width: none; font-size: 1rem; overflow-wrap: anywhere; }
+.note-rich p { margin-bottom: 0.6em; }
+.note-rich > :last-child { margin-bottom: 0; }
+.note-rich ul { list-style: disc; }
+.note-rich ol { list-style: decimal; }
+.note-rich li[data-list='bullet'] { list-style-type: disc; }
+.note-rich table { overflow-wrap: normal; }
+.note-rich .ql-size-small { font-size: 0.75em; }
+.note-rich .ql-size-large { font-size: 1.5em; }
+.note-rich .ql-size-huge { font-size: 2.5em; }
+.note-rich .ql-align-center { text-align: center; }
+.note-rich .ql-align-right { text-align: right; }
+.note-rich .ql-align-justify { text-align: justify; }
+.note-rich .ql-indent-1 { padding-left: 3em; }
+.note-rich .ql-indent-2 { padding-left: 6em; }
+.note-rich .ql-indent-3 { padding-left: 9em; }
+.note-rich .ql-indent-4 { padding-left: 12em; }
+.note-rich .ql-indent-5 { padding-left: 15em; }
+.note-rich .ql-indent-6 { padding-left: 18em; }
+.note-rich .ql-indent-7 { padding-left: 21em; }
+.note-rich .ql-indent-8 { padding-left: 24em; }
+
 /* ==========================================================================
    Mobile responsiveness enhancements
    ========================================================================== */

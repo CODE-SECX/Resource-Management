@@ -12,7 +12,7 @@ import {
   type Draft, type DraftAddition, type DraftLink, type DraftNote, type DraftPrediction, type DraftReading, type DraftReminder,
 } from '../../lib/financeDraft';
 import { createPrediction, createReminder, deleteReminder, marketError } from '../../lib/financeReminders';
-import { cleanRichText } from '../../lib/richText';
+import { cleanNoteRichText, cleanRichText } from '../../lib/richText';
 import { cn } from '../../utils/cn';
 import { AssetPicker } from './AssetPicker';
 
@@ -353,7 +353,7 @@ export function AddWithAiTab({ notes, links, indicators, onChanged }: Props) {
               const old = note ? (section ? note.sections[a.field] ?? '' : note.summary) : '';
               return (
                 <DraftCard key={a.id} badge="Add to an existing note" title={`${note?.title ?? 'Note'}: ${section?.label ?? 'In one line'}`} on={a.on} onToggle={(on) => change('additions', a.id, { on })}>
-                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">Now: {cleanRichText(old).text || 'empty'}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">Now: {cleanNoteRichText(old).text || 'empty'}</p>
                   <Field label="Will be added after it"><textarea className={input} rows={2} value={a.text} onChange={(e) => change('additions', a.id, { text: e.target.value })} /></Field>
                 </DraftCard>
               );

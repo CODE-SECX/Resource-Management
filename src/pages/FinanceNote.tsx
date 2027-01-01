@@ -234,7 +234,7 @@ function Detail({ id }: { id: string }) {
         {template.sections.filter((s) => note.sections[s.key]).map((s) => (
           <section key={s.key} className="space-y-1">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</h2>
-            <RichHtml html={note.sections[s.key]} />
+            <RichHtml full html={note.sections[s.key]} />
           </section>
         ))}
         {note.source && (

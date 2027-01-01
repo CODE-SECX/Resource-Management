@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { RichTextEditor } from '../RichTextEditor';
 import { saveNote } from '../../lib/finance';
 import { KINDS, TEMPLATES, TOPICS, type Note, type NoteKind } from '../../lib/financeCore';
-import { cleanRichText } from '../../lib/richText';
+import { cleanNoteRichText } from '../../lib/richText';
 import { cn } from '../../utils/cn';
 
 interface NoteFormProps {
@@ -30,7 +30,7 @@ export function NoteForm({ note, topics, onSaved, onCancel, onDirtyChange }: Not
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || saving) return;
-    const cleaned = template.sections.map((s) => [s.key, cleanRichText(sections[s.key] ?? '')] as const);
+    const cleaned = template.sections.map((s) => [s.key, cleanNoteRichText(sections[s.key] ?? '')] as const);
     setSaving(true);
     try {
       const saved = await saveNote(note?.id ?? null, {
@@ -105,7 +105,6 @@ export function NoteForm({ note, topics, onSaved, onCancel, onDirtyChange }: Not
         <div key={`${kind}-${s.key}`} className="form-group">
           <span className="form-label">{s.label}</span>
           <RichTextEditor
-            variant="basic"
             label={s.label}
             placeholder={s.prompt}
             value={sections[s.key] ?? ''}

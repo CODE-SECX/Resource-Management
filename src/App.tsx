@@ -32,6 +32,7 @@ const MyEnglish = lazy(() => import('./pages/MyEnglish'));
 const MyEnglishEntry = lazy(() => import('./pages/MyEnglishEntry'));
 const FinanceReport = lazy(() => import('./pages/FinanceReport'));
 const Finance = lazy(() => import('./pages/Finance'));
+const FinanceLesson = lazy(() => import('./pages/FinanceLesson'));
 const FinanceNote = lazy(() => import('./pages/FinanceNote'));
 const Favourites = named(() => import('./pages/Favourites'), 'Favourites');
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
@@ -89,6 +90,7 @@ function AppRoutes() {
             <Route path="/my-english/:id" element={<MyEnglishEntry />} />
             <Route path="/finance" element={<Finance />} />
             <Route path="/finance/report" element={<FinanceReport />} />
+            <Route path="/finance/fundamentals/:id" element={<FinanceLesson />} />
             <Route path="/finance/:id" element={<FinanceNote />} />
             <Route path="/map" element={<ProjectMap />} />
             <Route path="/favourites" element={<Favourites />} />

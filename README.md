@@ -26,8 +26,9 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
     1. Run `supabase/migrations/20270102_add_finance_reviews.sql`
     2. `npx supabase functions deploy finance-market finance-ai`
   - **Add with AI** tab: write in your own words and get draft notes, cause-and-effect links, indicator readings, predictions and reminders. Nothing is saved until you confirm, and a batch can be undone. It reads only your Finance data, warns about similar notes and links that contradict or loop, leaves links your text does not state unticked, and drops figures you did not give. It cannot tell whether a cause and effect is true. Setup: `npx supabase functions deploy finance-ai finance-market`
-  - **PDFs** on a note: up to 10 per note, 20 MB each, kept in a private Cloudflare R2 bucket and opened in a new tab through a link that lasts 5 minutes. The AI features do not read them. Setup:
-    1. Run `supabase/migrations/20270104_add_finance_files.sql`
+  - **Fundamentals** tab: what you have learned, written with the full editor, with a topic, level and link, searchable and filterable. The AI features do not read it.
+  - **PDFs and images** on a note or a Fundamentals entry: up to 10 per entry, 20 MB each (PDF, PNG, JPG, GIF, WebP), kept in a private Cloudflare R2 bucket and opened in a new tab through a link that lasts 5 minutes. The AI features do not read them. Setup:
+    1. Run `supabase/migrations/20270104_add_finance_files.sql`, then `20270105_add_finance_lessons.sql`
     2. Create a private R2 bucket and an API token with Object Read & Write on that bucket only
     3. Add a CORS rule to the bucket allowing `PUT` with the `content-type` header from your app's origins
     4. `npx supabase secrets set R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=...` (never `VITE_` variables)

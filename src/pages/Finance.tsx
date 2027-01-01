@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AddWithAiTab } from '../components/finance/AddWithAiTab';
 import { AskTab } from '../components/finance/AskTab';
 import { CallsTab } from '../components/finance/CallsTab';
+import { FundamentalsTab } from '../components/finance/FundamentalsTab';
 import { IndicatorsTab } from '../components/finance/IndicatorsTab';
 import { LaterTab } from '../components/finance/LaterTab';
 import { NotesTab } from '../components/finance/NotesTab';
@@ -18,7 +19,7 @@ const load = async () => {
   return { notes, links, calls, updates, indicators };
 };
 
-const TABS = [['notes', 'Notes'], ['calls', 'Predictions'], ['indicators', 'Indicators'], ['later', 'Later'], ['ask', 'Ask'], ['add', 'Add with AI']] as const;
+const TABS = [['notes', 'Notes'], ['fundamentals', 'Fundamentals'], ['calls', 'Predictions'], ['indicators', 'Indicators'], ['later', 'Later'], ['ask', 'Ask'], ['add', 'Add with AI']] as const;
 
 export default function Finance() {
   const [params, setParams] = useSearchParams();
@@ -62,7 +63,9 @@ export default function Finance() {
 
       <ReadyList reminders={later.data?.reminders ?? []} predictions={data?.calls ?? []} onChanged={reloadAll} />
 
-      {tab === 'later' ? (
+      {tab === 'fundamentals' ? (
+        <FundamentalsTab />
+      ) : tab === 'later' ? (
         later.data ? (
           <LaterTab data={later.data} onChanged={reloadAll} />
         ) : later.failed ? (

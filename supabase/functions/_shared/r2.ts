@@ -20,12 +20,12 @@ export function r2() {
     },
     /** The object's size and first bytes, or null if there is no such object. */
     async peek(key: string) {
-      const res = await client.fetch(url(key).toString(), { headers: { Range: 'bytes=0-4' } });
+      const res = await client.fetch(url(key).toString(), { headers: { Range: 'bytes=0-11' } });
       if (res.status === 404) return null;
       if (!res.ok) throw new HttpError(502, 'File storage did not answer');
       const total = res.headers.get('Content-Range')?.split('/')[1];
-      const body = await res.text();
-      return { size: Number(total ?? res.headers.get('Content-Length')), start: body };
+      const start = new Uint8Array(await res.arrayBuffer());
+      return { size: Number(total ?? res.headers.get('Content-Length')), start };
     },
     async remove(key: string) {
       const res = await client.fetch(url(key).toString(), { method: 'DELETE' });

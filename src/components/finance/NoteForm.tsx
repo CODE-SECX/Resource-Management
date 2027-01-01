@@ -119,7 +119,7 @@ export function NoteForm({ note, topics, onSaved, onCancel, onDirtyChange }: Not
         <label htmlFor="finance-source" className="form-label">Source</label>
         <input id="finance-source" value={source} onChange={(e) => setSource(e.target.value)} className="input-primary" maxLength={500} placeholder="Book, article, link, person" autoComplete="off" />
       </div>
-      {!note && <p className="form-hint">To attach PDFs, save the note first.</p>}
+      {!note && <p className="form-hint">To attach PDFs or images, save the note first.</p>}
       <div className="flex justify-end gap-3 pt-2">
         <button type="button" className="btn-ghost" onClick={onCancel}>Cancel</button>
         <button type="submit" className="btn-primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : 'Save'}</button>

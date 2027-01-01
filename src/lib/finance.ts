@@ -1,7 +1,7 @@
 // Data access for Finance. RLS limits every query to the signed-in user.
 import { supabase } from './supabase';
-import { purgeNoteFiles } from './financeFiles';
-import type { Call, CallUpdate, Indicator, Link, Note, Outcome, Reading } from './financeCore';
+import { purgeFiles } from './financeFiles';
+import type { Call, CallUpdate, Indicator, Lesson, Link, Note, Outcome, Reading } from './financeCore';
 import type { ReportAsset, Review } from './financeReport';
 
 type Response<T> = PromiseLike<{ data: T | null; error: unknown }>;
@@ -45,9 +45,25 @@ export function saveNote(id: string | null, input: NoteInput): Promise<Note> {
 }
 
 export async function deleteNote(id: string) {
-  await purgeNoteFiles(id);
+  await purgeFiles({ noteId: id });
   return run(supabase.from('finance_notes').delete().eq('id', id));
 }
+export const getLessons = () =>
+  all<Lesson>((a, b) => supabase.from('finance_lessons').select('*').order('updated_at', { ascending: false }).order('id').range(a, b));
+export const getLesson = (id: string) => run<Lesson | null>(supabase.from('finance_lessons').select('*').eq('id', id).maybeSingle());
+
+export type LessonInput = Omit<Lesson, 'id' | 'created_at' | 'updated_at'>;
+
+export function saveLesson(id: string | null, input: LessonInput): Promise<Lesson> {
+  const table = supabase.from('finance_lessons');
+  return run<Lesson>((id ? table.update(input).eq('id', id) : table.insert(input)).select('*').single());
+}
+
+export async function deleteLesson(id: string) {
+  await purgeFiles({ lessonId: id });
+  return run(supabase.from('finance_lessons').delete().eq('id', id));
+}
+
 export const addLink = (link: Omit<Link, 'id'>) => run(supabase.from('finance_links').insert(link));
 export const deleteLink = (id: string) => run(supabase.from('finance_links').delete().eq('id', id));
 

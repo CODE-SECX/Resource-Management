@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Trash2, Waves, X } from 'lucide-
 import toast from 'react-hot-toast';
 import { RichHtml } from '../components/english/RichHtml';
 import { CallForm } from '../components/finance/CallForm';
-import { NoteFiles } from '../components/finance/NoteFiles';
+import { Attachments } from '../components/finance/Attachments';
 import { NoteForm } from '../components/finance/NoteForm';
 import { Modal } from '../components/Modal';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -177,7 +177,7 @@ function Detail({ id }: { id: string }) {
   const calls = data.calls.filter((c) => c.note_id === note.id);
 
   const remove = async () => {
-    if (!confirm(`Delete “${note.title}”, its links and its PDFs? This cannot be undone.`)) return;
+    if (!confirm(`Delete “${note.title}”, its links and its files? This cannot be undone.`)) return;
     try {
       await deleteNote(note.id);
       toast.success('Deleted');
@@ -248,7 +248,7 @@ function Detail({ id }: { id: string }) {
         )}
       </article>
 
-      <NoteFiles noteId={note.id} />
+      <Attachments owner={{ noteId: note.id }} />
 
       <Connections note={note} notes={data.notes} links={data.links} onChanged={reload} />
 

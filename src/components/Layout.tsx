@@ -13,6 +13,7 @@ import {
   Languages,
   LogOut,
   Menu,
+  Network,
   Search,
   Sparkles,
   StickyNote,
@@ -58,7 +59,10 @@ const navigation: { label: string; items: NavItem[] }[] = [
   },
   {
     label: 'Organise',
-    items: [{ name: 'Taxonomy', href: '/taxonomy', icon: Tag }],
+    items: [
+      { name: 'Taxonomy', href: '/taxonomy', icon: Tag },
+      { name: 'Project Map', href: '/map', icon: Network },
+    ],
   },
   {
     label: 'Intelligence',

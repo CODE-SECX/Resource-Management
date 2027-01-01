@@ -33,6 +33,7 @@ export default {
         'xxs': '0.625rem',
       },
       fontFamily: {
+        hand: ['Caveat', 'cursive'],
         sans: ['Inter', ...defaultTheme.fontFamily.sans],
         serif: ['"Source Serif 4"', 'Georgia', 'Cambria', '"Times New Roman"', 'Times', 'serif'],
         mono: ['"JetBrains Mono"', ...defaultTheme.fontFamily.mono],

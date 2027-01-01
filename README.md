@@ -8,6 +8,7 @@ category → subcategory → tag taxonomy, and finding them again with AI-powere
 - **Resources & Learning**: rich-text descriptions (tables pasted from ChatGPT, Docs, etc. are kept), optional HTML content, favourites, and public share links
 - **Taxonomy**: categories, subcategories and tags, with a drag-and-drop dashboard
 - **Notes**: sticky notes
+- **Project Map** (`/map`): hand-drawn diagrams of every section, showing what uses AI and what each part can read. Edit `src/lib/projectMap.ts` when the project changes
 - **Commands** (`/commands`): a searchable list of your commands, with one-click copy. **Change** swaps an IP, user or password without altering the saved command
 - **Code** (`/snippets`): a library of multi-line code files (file name, description, category, sub-category, tags) shown with VS Code Dark+/Light+ colors and one-click copy, with a **Folders** view (category > sub-category > file). Code is only stored and displayed as text, it is never executed. Apply `supabase/migrations/20261226_add_snippets.sql`
 - **My English** (`/my-english`): vocabulary and English lessons for a learner, with typo-tolerant search, combined filters, an A-Z bar and a printable word & meaning table. It has its own categories, subcategories and references, and its content never appears in the main search, dashboard or AI features. Apply `supabase/migrations/20261228_add_my_english.sql`

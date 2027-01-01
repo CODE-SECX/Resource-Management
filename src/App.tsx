@@ -35,6 +35,7 @@ const FinanceNote = lazy(() => import('./pages/FinanceNote'));
 const Favourites = named(() => import('./pages/Favourites'), 'Favourites');
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const LibraryOrganizer = lazy(() => import('./pages/LibraryOrganizer'));
+const ProjectMap = lazy(() => import('./pages/ProjectMap'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function PageLoader() {
@@ -88,6 +89,7 @@ function AppRoutes() {
             <Route path="/finance" element={<Finance />} />
             <Route path="/finance/report" element={<FinanceReport />} />
             <Route path="/finance/:id" element={<FinanceNote />} />
+            <Route path="/map" element={<ProjectMap />} />
             <Route path="/favourites" element={<Favourites />} />
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/ai/organize" element={<LibraryOrganizer />} />
